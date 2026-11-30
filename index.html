@@ -3260,6 +3260,75 @@ function onTouchDragStart(e, idx) {
       }).catch(() => {});
     });
   }
+  // === 終極防後悔優化模組：跨時段動態島刷新 + IndexedDB 離線雙重備份 ===
+  (function initUltimateSafeguard() {
+    // 1. 跨時段自動更新動態島 Emoji（不中斷音樂）
+    let lastCheckedHour = new Date().getHours();
+    setInterval(() => {
+      const currentHour = new Date().getHours();
+      if (currentHour !== lastCheckedHour) {
+        lastCheckedHour = currentHour;
+        if (activeAudio && !activeAudio.paused && currentStationIndex >= 0 && stations[currentStationIndex]) {
+          const icyText = document.getElementById('icyMetadata')?.textContent || '';
+          const cleanSong = icyText.startsWith('🎵 正在播放：') ? icyText.replace('🎵 正在播放：', '') : '';
+          setupMediaSession(stations[currentStationIndex], cleanSong);
+        }
+      }
+    }, 60000);
+
+    // 2. IndexedDB 本地防遺失雙重備份（對抗 iOS 7天清理機制）
+    const DB_NAME = 'RoyRadioSafeVault';
+    const STORE_NAME = 'backup';
+
+    function openSafeDB() {
+      return new Promise((resolve, reject) => {
+        const req = indexedDB.open(DB_NAME, 1);
+        req.onupgradeneeded = () => req.result.createObjectStore(STORE_NAME);
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    async function backupToSafeVault() {
+      try {
+        const idb = await openSafeDB();
+        const tx = idb.transaction(STORE_NAME, 'readwrite');
+        tx.objectStore(STORE_NAME).put({
+          stations: localStorage.getItem('roy_stations'),
+          favs: localStorage.getItem('roy_favs'),
+          stats: localStorage.getItem('roy_listening_stats'),
+          eqMap: localStorage.getItem('roy_station_eq_map'),
+          savedAt: Date.now()
+        }, 'latest');
+      } catch (e) {}
+    }
+
+    async function restoreFromSafeVaultIfNeeded() {
+      try {
+        // 如果 localStorage 裡的電台被系統清空，自動從 IndexedDB 救回
+        if (!localStorage.getItem('roy_stations')) {
+          const idb = await openSafeDB();
+          const tx = idb.transaction(STORE_NAME, 'readonly');
+          const req = tx.objectStore(STORE_NAME).get('latest');
+          req.onsuccess = () => {
+            const data = req.result;
+            if (data && data.stations) {
+              localStorage.setItem('roy_stations', data.stations);
+              if (data.favs) localStorage.setItem('roy_favs', data.favs);
+              if (data.stats) localStorage.setItem('roy_listening_stats', data.stats);
+              if (data.eqMap) localStorage.setItem('roy_station_eq_map', data.eqMap);
+              if (typeof loadLocalData === 'function') loadLocalData();
+            }
+          };
+        }
+      } catch (e) {}
+    }
+
+    // 啟動時先檢查是否需要救援，之後每 30 秒自動鏡像備份一次
+    restoreFromSafeVaultIfNeeded();
+    setInterval(backupToSafeVault, 30000);
+  })();
+
 </script>
 </body>
 </html>
