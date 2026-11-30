@@ -1881,21 +1881,28 @@ function onChipTouchStart(e, idx) {
 
     stopAllAudio();
 
-    const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+       const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
     const useHls = forceHls || st.isHls || st.url.toLowerCase().includes('.m3u8');
-    const isPbs = st.url.includes('pbs.gov.tw');
 
-    if (isIOS && (isPbs || useHls)) {
+    if (isIOS) {
       activeAudio = nativeAudio;
       activeAudio.volume = document.getElementById('volumeSlider').value;
       activeAudio.src = st.url;
+      setupMediaSession(st);
+
       activeAudio.play().then(() => {
         setStatus('LIVE 直播中', 'ok', '');
         document.getElementById('playPauseBtn').textContent = '⏸ 暫停';
         startTitleMarquee(st.name);
-      }).catch(handleStreamError);
+        setupMediaSession(st);
+      }).catch(() => {
+        if (!useHls && typeof Hls !== 'undefined' && Hls.isSupported()) {
+          startStream(idx, true);
+        } else {
+          handleStreamError();
+        }
+      });
 
-      setupMediaSession(st);
       startIcyPolling(st, useHls);
       return;
     }
@@ -2404,31 +2411,38 @@ function onChipTouchStart(e, idx) {
     renderRecordingVault();
   }
 
-  function setupMediaSession(st, songTitle = '') {
+    function setupMediaSession(st, songTitle = '') {
     if (!('mediaSession' in navigator) || !st) return;
-    const baseUrl = window.location.href.substring(0, window.location.href.lastIndexOf('/') + 1);
+    const iconUrl = new URL('icon-512.png', window.location.href).href;
+    const cleanIcy = songTitle ? songTitle.trim() : '';
 
     navigator.mediaSession.metadata = new MediaMetadata({
       title: st.name,
-      artist: songTitle ? `🎵 ${songTitle}` : "Roy's Net Radio // LIVE",
-      album: 'CYBER HUD v4.3',
+      artist: cleanIcy ? `🎵 ${cleanIcy}` : `📻 ${st.category || '綜合'}頻道 // LIVE`,
+      album: "Roy's Radio // CYBER HUD",
       artwork: [
-        { src: baseUrl + 'icon-512.png', sizes: '512x512', type: 'image/png' }
+        { src: iconUrl, sizes: '512x512', type: 'image/png' }
       ]
     });
 
     navigator.mediaSession.playbackState = activeAudio.paused ? 'paused' : 'playing';
 
     if (typeof navigator.mediaSession.setPositionState === 'function') {
-      try { navigator.mediaSession.setPositionState(null); } catch (e) {}
+      try {
+        navigator.mediaSession.setPositionState({
+          duration: Infinity,
+          playbackRate: 1.0,
+          position: 0
+        });
+      } catch (e) {}
     }
 
     const actions = [
       ['play', () => { if (activeAudio.paused) togglePlay(); }],
       ['pause', () => { if (!activeAudio.paused) togglePlay(); }],
       ['stop', () => { if (!activeAudio.paused) togglePlay(); }],
-      ['previoustrack', prevStation],
-      ['nexttrack', nextStation]
+      ['previoustrack', () => prevStation()],
+      ['nexttrack', () => nextStation()]
     ];
 
     actions.forEach(([action, handler]) => {
