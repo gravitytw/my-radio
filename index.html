@@ -2411,44 +2411,44 @@ function onChipTouchStart(e, idx) {
     renderRecordingVault();
   }
 
-    function setupMediaSession(st, songTitle = '') {
+      let mediaSessionRetryTimer = null;
+
+  function setupMediaSession(st, songTitle = '') {
     if (!('mediaSession' in navigator) || !st) return;
-    const iconUrl = new URL('icon-512.png', window.location.href).href;
-    const cleanIcy = songTitle ? songTitle.trim() : '';
 
-    navigator.mediaSession.metadata = new MediaMetadata({
-      title: st.name,
-      artist: cleanIcy ? `🎵 ${cleanIcy}` : `📻 ${st.category || '綜合'}頻道 // LIVE`,
-      album: "Roy's Radio // CYBER HUD",
-      artwork: [
-        { src: iconUrl, sizes: '512x512', type: 'image/png' }
-      ]
-    });
+    const applyMetadata = () => {
+      const iconUrl = new URL('icon-512.png', window.location.href).href;
+      const cleanIcy = songTitle ? songTitle.trim() : '';
 
-    navigator.mediaSession.playbackState = activeAudio.paused ? 'paused' : 'playing';
+      navigator.mediaSession.metadata = new MediaMetadata({
+        title: st.name,
+        artist: cleanIcy ? `🎵 ${cleanIcy}` : `📻 ${st.category || '綜合'}頻道 // LIVE`,
+        album: "Roy's Radio",
+        artwork: [
+          { src: iconUrl, sizes: '512x512', type: 'image/png' }
+        ]
+      });
 
-    if (typeof navigator.mediaSession.setPositionState === 'function') {
+      navigator.mediaSession.playbackState = activeAudio.paused ? 'paused' : 'playing';
+
       try {
-        navigator.mediaSession.setPositionState({
-          duration: Infinity,
-          playbackRate: 1.0,
-          position: 0
-        });
+        navigator.mediaSession.setActionHandler('play', () => { if (activeAudio.paused) togglePlay(); });
+        navigator.mediaSession.setActionHandler('pause', () => { if (!activeAudio.paused) togglePlay(); });
+        navigator.mediaSession.setActionHandler('stop', () => { if (!activeAudio.paused) togglePlay(); });
+        navigator.mediaSession.setActionHandler('previoustrack', () => prevStation());
+        navigator.mediaSession.setActionHandler('nexttrack', () => nextStation());
       } catch (e) {}
-    }
+    };
 
-    const actions = [
-      ['play', () => { if (activeAudio.paused) togglePlay(); }],
-      ['pause', () => { if (!activeAudio.paused) togglePlay(); }],
-      ['stop', () => { if (!activeAudio.paused) togglePlay(); }],
-      ['previoustrack', () => prevStation()],
-      ['nexttrack', () => nextStation()]
-    ];
+    applyMetadata();
 
-    actions.forEach(([action, handler]) => {
-      try { navigator.mediaSession.setActionHandler(action, handler); } catch (e) {}
-    });
+    clearTimeout(mediaSessionRetryTimer);
+    mediaSessionRetryTimer = setTimeout(() => {
+      applyMetadata();
+      setTimeout(applyMetadata, 1000);
+    }, 500);
   }
+
 
   document.addEventListener('keydown', (e) => {
     if (['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement.tagName)) return;
