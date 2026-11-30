@@ -1495,11 +1495,21 @@
     renderAllLists();
   }
 
+    function setAuthButtonsLoading(isLoading) {
+    document.querySelectorAll('#authModal button').forEach(btn => {
+      if (!btn.textContent.includes('關閉') && !btn.textContent.includes('返回')) {
+        btn.disabled = isLoading;
+        btn.style.opacity = isLoading ? '0.6' : '1';
+      }
+    });
+  }
+
   async function login() {
     if (!initFirebaseSafe()) return alert('雲端系統載入中，請稍候 2 秒再試！');
     const rawAccount = document.getElementById('loginAccount').value.trim();
     const pass = document.getElementById('loginPass').value;
     if (!rawAccount || !pass) return alert('請輸入專屬 ID 或 Email 與密碼');
+    setAuthButtonsLoading(true);
     try {
       let targetEmail = rawAccount.toLowerCase();
       if (!targetEmail.includes('@')) {
@@ -1509,15 +1519,20 @@
       await auth.signInWithEmailAndPassword(targetEmail, pass);
     } catch (err) {
       alert('登入失敗：請確認帳號/Email 與密碼是否正確。\n(' + err.message + ')');
+    } finally {
+      setAuthButtonsLoading(false);
     }
   }
 
   async function quickDemoLogin() {
     if (!initFirebaseSafe()) return alert('雲端系統載入中，請稍候 2 秒再試！');
+    setAuthButtonsLoading(true);
     try {
       await auth.signInAnonymously();
     } catch (err) {
       alert('雲端試用啟動失敗：\n' + err.message);
+    } finally {
+      setAuthButtonsLoading(false);
     }
   }
 
@@ -1533,6 +1548,7 @@
     if (pass.length < 6) return alert('安全密碼至少需 6 碼！');
 
     const nickname = rawNickname || customId;
+    setAuthButtonsLoading(true);
     try {
       const idRef = db.collection('user_ids').doc(customId);
       if ((await idRef.get()).exists) return alert(`⚠️ 專屬 ID「${customId}」已被註冊，請更換！`);
@@ -1553,6 +1569,8 @@
       alert(`🎉 註冊成功！已綁定 Email 與專屬 ID「${customId}」。`);
     } catch (err) {
       alert('註冊失敗：' + err.message);
+    } finally {
+      setAuthButtonsLoading(false);
     }
   }
 
@@ -1560,12 +1578,15 @@
     if (!initFirebaseSafe()) return alert('雲端系統載入中，請稍候 2 秒再試！');
     const rawAccount = document.getElementById('resetEmail').value.trim();
     if (!rawAccount || !rawAccount.includes('@')) return alert('請輸入完整的電子郵件 (Email)！');
+    setAuthButtonsLoading(true);
     try {
       await auth.sendPasswordResetEmail(rawAccount);
       alert('密碼重設信已寄出至您的信箱！');
       switchAuthView('loginBox');
     } catch (err) {
       alert('寄送重設信失敗：' + err.message);
+    } finally {
+      setAuthButtonsLoading(false);
     }
   }
 
@@ -1968,9 +1989,10 @@ function onChipTouchStart(e, idx) {
     });
   }
 
-  function startStream(idx, forceHls = false) {
+    function startStream(idx, forceHls = false, isRetry = false) {
     clearTimeout(retryTimer);
-    retryCount = 0;
+    if (!isRetry) retryCount = 0;
+
     isUserPaused = false;
     currentStationIndex = idx;
     const st = stations[idx];
@@ -2118,7 +2140,7 @@ function onChipTouchStart(e, idx) {
     setStatus('斷線重連中', 'err', `🔄 3秒後進行第 ${retryCount}/${MAX_RETRIES} 次重連...`);
     stopTitleMarquee(`🔄 [重連 ${retryCount}/${MAX_RETRIES}]`);
     clearTimeout(retryTimer);
-    retryTimer = setTimeout(() => { if (!isUserPaused) startStream(currentStationIndex); }, 3000);
+        retryTimer = setTimeout(() => { if (!isUserPaused) startStream(currentStationIndex, false, true); }, 3000);
   }
 
   function prevStation() {
