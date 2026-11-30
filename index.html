@@ -2412,25 +2412,7 @@ function onChipTouchStart(e, idx) {
   }
 
           let mediaSessionRetryTimer = null;
-  let cachedBaseIconImg = null;
-
-  function loadBaseAppIcon() {
-    return new Promise((resolve) => {
-      if (cachedBaseIconImg && cachedBaseIconImg.complete) {
-        return resolve(cachedBaseIconImg);
-      }
-      const img = new Image();
-      img.crossOrigin = 'anonymous';
-      img.onload = () => {
-        cachedBaseIconImg = img;
-        resolve(img);
-      };
-      img.onerror = () => resolve(null);
-      img.src = new URL('icon-512.png', window.location.href).href;
-    });
-  }
-
-    async function generateStationTextIcon(stationName) {
+    function generateStationTextIcon(stationName) {
     const canvas = document.createElement('canvas');
     canvas.width = 512;
     canvas.height = 512;
@@ -2440,28 +2422,38 @@ function onChipTouchStart(e, idx) {
       ? HUD_THEMES.at(currentThemeIdx)
       : { dark: '#070b14', glow: '#00f3ff', green: '#00ff9d' };
 
-    // 1. 填滿深色底色
-    ctx.fillStyle = activeTheme.dark || '#070b14';
+    // 1. 填滿純黑背景，讓縮圖與 iPhone 動態島外殼完美融為一體
+    ctx.fillStyle = '#000000';
     ctx.fillRect(0, 0, 512, 512);
 
-    // 2. 上半部（0 ~ 302px）滿版繪製原版 APP 圖示，去除外框以爭取最大顯示面積
-    const baseImg = await loadBaseAppIcon();
-    if (baseImg) {
-      ctx.drawImage(baseImg, 0, 0, 512, 302);
+    // 2. 依目前收聽時段自動挑選情境 Emoji
+    const hour = new Date().getHours();
+    let timeEmoji = '🎧';
+    if (hour >= 5 && hour < 10) {
+      timeEmoji = '☕'; // 早晨時段 (05:00 - 09:59)
+    } else if (hour >= 10 && hour < 17) {
+      timeEmoji = '🎧'; // 日間時段 (10:00 - 16:59)
+    } else if (hour >= 17 && hour < 21) {
+      timeEmoji = '🌇'; // 黃昏傍晚 (17:00 - 20:59)
+    } else {
+      timeEmoji = '🌙'; // 深夜電台 (21:00 - 04:59)
     }
 
-    // 3. 底部（302 ~ 512px，高度 210px）繪製純黑高對比橫幅與細緻霓虹分隔線
-    ctx.fillStyle = '#03050a';
-    ctx.fillRect(0, 302, 512, 210);
+    // 3. 上半部（0 ~ 285px）繪製超大高對比情境 Emoji
+    ctx.font = '210px "Apple Color Emoji", "Segoe UI Emoji", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(timeEmoji, 256, 152);
 
+    // 4. 中間霓虹光線分隔條
     ctx.strokeStyle = activeTheme.glow || '#00f3ff';
-    ctx.lineWidth = 6;
+    ctx.lineWidth = 8;
     ctx.beginPath();
-    ctx.moveTo(0, 302);
-    ctx.lineTo(512, 302);
+    ctx.moveTo(20, 290);
+    ctx.lineTo(492, 290);
     ctx.stroke();
 
-    // 4. 智慧提取 2 個最有辨識度的電台簡稱
+    // 5. 智慧提取 2 個最有辨識度的電台簡稱
     const pureName = stationName
       .replace(/\(.*?\)|（.*?）/g, '')
       .replace(/[^\u4e00-\u9fa5a-zA-Z0-9]/g, '');
@@ -2475,14 +2467,12 @@ function onChipTouchStart(e, idx) {
       shortLabel = pureName.slice(0, 3).toUpperCase();
     }
 
-    // 5. 將發光電台大字放大到極限（185px），幾乎撐滿整個底部橫幅
+    // 6. 下半部（290 ~ 512px）繪製極大化發光電台簡稱
     ctx.fillStyle = activeTheme.green || '#00ff9d';
     ctx.shadowColor = activeTheme.glow || '#00f3ff';
-    ctx.shadowBlur = 12;
+    ctx.shadowBlur = 14;
     ctx.font = '900 185px -apple-system, "PingFang TC", "Microsoft JhengHei", sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(shortLabel || 'LIVE', 256, 412);
+    ctx.fillText(shortLabel || 'LIVE', 256, 408);
 
     return canvas.toDataURL('image/png');
   }
@@ -2490,8 +2480,8 @@ function onChipTouchStart(e, idx) {
   function setupMediaSession(st, songTitle = '') {
     if (!('mediaSession' in navigator) || !st) return;
 
-    const applyMetadata = async () => {
-      const dynamicIconUrl = await generateStationTextIcon(st.name);
+    const applyMetadata = () => {
+      const dynamicIconUrl = generateStationTextIcon(st.name);
       const cleanIcy = songTitle ? songTitle.trim() : '';
 
       navigator.mediaSession.metadata = new MediaMetadata({
