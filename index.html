@@ -454,6 +454,71 @@
       accent-color: var(--border-glow);
       cursor: pointer;
     }
+    /* === 1. 手機模式自動優化（螢幕寬度 <= 600px：把播放按鈕上移方便單手拇指操作） === */
+    @media (max-width: 600px) {
+      body:not(.car-mode) #playerSection > .hud-box:first-child {
+        display: flex;
+        flex-direction: column;
+      }
+      body:not(.car-mode) .status-panel { order: 1; }
+      body:not(.car-mode) .visualizer-wrap { order: 2; }
+      body:not(.car-mode) .controls-row {
+        order: 3;
+        margin-top: 4px;
+        margin-bottom: 14px;
+        justify-content: space-between;
+      }
+      body:not(.car-mode) .tabs { order: 4; }
+      body:not(.car-mode) .filter-toolbar { order: 5; }
+      body:not(.car-mode) #resumeBanner { order: 6; }
+      body:not(.car-mode) #selectModeBox { order: 7; }
+      body:not(.car-mode) #listViewBox { order: 8; }
+      body:not(.car-mode) #customEqPanel { order: 9; }
+      body:not(.car-mode) #recordingVault { order: 10; }
+      body:not(.car-mode) .shortcut-hint { order: 11; }
+    }
+
+    /* === 2. 車用模式位置優化（一鍵切換：超大三鍵並排 + 選台牆置中） === */
+    body.car-mode #playerSection > .hud-box:first-child {
+      display: flex;
+      flex-direction: column;
+    }
+    body.car-mode .status-panel { order: 1; text-align: center; border-left: none; border-top: 4px solid var(--border-glow); }
+    body.car-mode .visualizer-wrap { order: 2; }
+    body.car-mode .controls-row {
+      order: 3;
+      display: grid !important;
+      grid-template-columns: repeat(3, 1fr) !important;
+      gap: 12px;
+      margin-top: 10px;
+      margin-bottom: 16px;
+    }
+    body.car-mode #playPauseBtn {
+      grid-column: span 1 !important;
+      min-height: 78px !important;
+      font-size: 1.3rem !important;
+      background: rgba(0, 255, 157, 0.2);
+      border-color: var(--accent-green);
+      color: var(--accent-green);
+    }
+    body.car-mode .controls-row > button {
+      min-height: 78px !important;
+      font-size: 1.15rem !important;
+    }
+    body.car-mode #recordBtn {
+      grid-column: span 3 !important;
+      min-height: 60px !important;
+    }
+    body.car-mode #recTimer {
+      grid-column: span 3 !important;
+    }
+    body.car-mode .volume-box {
+      grid-column: span 3 !important;
+    }
+    body.car-mode #selectModeBox {
+      order: 4;
+      margin-top: 6px;
+    }
 
   </style>
 </head>
