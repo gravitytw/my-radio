@@ -1167,7 +1167,7 @@
     localStorage.setItem('roy_custom_eq', JSON.stringify(customEqValues));
     applyEqPreset('custom');
   }
-      function initVisualizer() {
+        function initVisualizer() {
     if (visInitialized) {
       if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
       return;
@@ -1177,49 +1177,53 @@
     const ctx = canvas.getContext('2d');
     const tag = document.getElementById('visModeTag');
 
-    try {
-      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-      const source = audioCtx.createMediaElementSource(audio);
-
-      eqBassFilter = audioCtx.createBiquadFilter();
-      eqBassFilter.type = 'lowshelf';
-      eqBassFilter.frequency.value = 120;
-
-      eqMidFilter = audioCtx.createBiquadFilter();
-      eqMidFilter.type = 'peaking';
-      eqMidFilter.frequency.value = 1200;
-      eqMidFilter.Q.value = 1.0;
-
-      eqTrebleFilter = audioCtx.createBiquadFilter();
-      eqTrebleFilter.type = 'highshelf';
-      eqTrebleFilter.frequency.value = 7500;
-
-      analyser = audioCtx.createAnalyser();
-      analyser.fftSize = 512;
-      analyser.smoothingTimeConstant = 0.86;
-
-      recDestNode = audioCtx.createMediaStreamDestination();
-
-            compNode = audioCtx.createDynamicsCompressor();
-      makeupGainNode = audioCtx.createGain();
-      applyLoudnessCompState(isLoudnessCompOn);
-
-      source.connect(eqBassFilter);
-      eqBassFilter.connect(eqMidFilter);
-      eqMidFilter.connect(eqTrebleFilter);
-      eqTrebleFilter.connect(recDestNode);
-      eqTrebleFilter.connect(compNode);
-      compNode.connect(makeupGainNode);
-      makeupGainNode.connect(analyser);
-      analyser.connect(audioCtx.destination);
-
-
-      applyEqPreset(currentEqPreset);
-      visDataArray = new Uint8Array(analyser.frequencyBinCount);
-      tag.textContent = "HUD MIRROR SPECTRUM // 96-BAND HD";
-    } catch (e) {
+    const isIOSDevice = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    if (isIOSDevice) {
       isVisSimulated = true;
-      tag.textContent = "HUD MIRROR SPECTRUM // SIMULATED";
+      tag.textContent = "HUD MIRROR SPECTRUM // LIVE WAVE";
+    } else {
+      try {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        const source = audioCtx.createMediaElementSource(audio);
+
+        eqBassFilter = audioCtx.createBiquadFilter();
+        eqBassFilter.type = 'lowshelf';
+        eqBassFilter.frequency.value = 120;
+
+        eqMidFilter = audioCtx.createBiquadFilter();
+        eqMidFilter.type = 'peaking';
+        eqMidFilter.frequency.value = 1200;
+        eqMidFilter.Q.value = 1.0;
+
+        eqTrebleFilter = audioCtx.createBiquadFilter();
+        eqTrebleFilter.type = 'highshelf';
+        eqTrebleFilter.frequency.value = 7500;
+
+        analyser = audioCtx.createAnalyser();
+        analyser.fftSize = 512;
+        analyser.smoothingTimeConstant = 0.86;
+
+        recDestNode = audioCtx.createMediaStreamDestination();
+        compNode = audioCtx.createDynamicsCompressor();
+        makeupGainNode = audioCtx.createGain();
+        applyLoudnessCompState(isLoudnessCompOn);
+
+        source.connect(eqBassFilter);
+        eqBassFilter.connect(eqMidFilter);
+        eqMidFilter.connect(eqTrebleFilter);
+        eqTrebleFilter.connect(recDestNode);
+        eqTrebleFilter.connect(compNode);
+        compNode.connect(makeupGainNode);
+        makeupGainNode.connect(analyser);
+        analyser.connect(audioCtx.destination);
+
+        applyEqPreset(currentEqPreset);
+        visDataArray = new Uint8Array(analyser.frequencyBinCount);
+        tag.textContent = "HUD MIRROR SPECTRUM // 96-BAND HD";
+      } catch (e) {
+        isVisSimulated = true;
+        tag.textContent = "HUD MIRROR SPECTRUM // SIMULATED";
+      }
     }
 
     const barCount = 96;
@@ -1983,8 +1987,9 @@ function onChipTouchStart(e, idx) {
        const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
     const useHls = forceHls || st.isHls || st.url.toLowerCase().includes('.m3u8');
 
-    if (isIOS) {
+        if (isIOS) {
       activeAudio = nativeAudio;
+      initVisualizer();
       activeAudio.volume = document.getElementById('volumeSlider').value;
       activeAudio.src = st.url;
       setupMediaSession(st);
@@ -3417,49 +3422,6 @@ function onTouchDragStart(e, idx) {
     // 2. 自動更新瀏覽器分頁標題
     if (/v\d+\.\d+/i.test(document.title)) {
       document.title = document.title.replace(/v\d+\.\d+/i, APP_VERSION);
-    }
-  })();
-  // === 全自動版本號（讀取 sw.js）＋ 全自動抓取 GitHub 上傳更新時間 ===
-  (async function autoSyncVersionAndBuildTime() {
-    // 1. 自動抓取網頁檔案在 GitHub 伺服器的最後修改時間
-    const modDate = new Date(document.lastModified);
-    const pad = n => String(n).padStart(2, '0');
-    const autoBuildTime = isNaN(modDate.getTime())
-      ? ''
-      : `${modDate.getFullYear()}-${pad(modDate.getMonth() + 1)}-${pad(modDate.getDate())} ${pad(modDate.getHours())}:${pad(modDate.getMinutes())}`;
-
-    // 2. 自動從 sw.js 讀取最新的版本號碼（例如 v4.6）
-    let detectedVersion = '';
-    try {
-      const swRes = await fetch('sw.js?t=' + Date.now(), { cache: 'no-store' });
-      if (swRes.ok) {
-        const swText = await swRes.text();
-        const verMatch = swText.match(/v\d+\.\d+(\.\d+)?/i);
-        if (verMatch) detectedVersion = verMatch[0];
-      }
-    } catch (e) {}
-
-    // 3. 自動更新網頁頂部 <h1> 主標題版本號與更新時間
-    const h1 = document.querySelector('h1');
-    if (h1) {
-      if (detectedVersion && /v\d+\.\d+(\.\d+)?/i.test(h1.textContent)) {
-        h1.textContent = h1.textContent.replace(/v\d+\.\d+(\.\d+)?/i, detectedVersion);
-      }
-      let buildTag = document.getElementById('appBuildTimeTag');
-      if (!buildTag) {
-        buildTag = document.createElement('span');
-        buildTag.id = 'appBuildTimeTag';
-        buildTag.style.cssText = 'display:inline-block; font-size:0.75rem; font-weight:normal; color:var(--text-dim); margin-left:10px; vertical-align:middle; letter-spacing:0;';
-        h1.appendChild(buildTag);
-      }
-      if (autoBuildTime) {
-        buildTag.textContent = `(更新：${autoBuildTime})`;
-      }
-    }
-
-    // 4. 自動更新瀏覽器分頁標題
-    if (detectedVersion && /v\d+\.\d+(\.\d+)?/i.test(document.title)) {
-      document.title = document.title.replace(/v\d+\.\d+(\.\d+)?/i, detectedVersion);
     }
   })();
 
