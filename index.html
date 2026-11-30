@@ -838,18 +838,22 @@
   }
   if (localStorage.getItem('roy_car_mode') === '1') toggleCarMode(true);
 
-  function speakStationName(stationName) {
+   function speakCarFeedback(message) {
     if (!document.body.classList.contains('car-mode')) return;
-    if (!('speechSynthesis' in window) || !stationName) return;
+    if (!('speechSynthesis' in window) || !message) return;
     try {
       window.speechSynthesis.cancel();
-      const cleanName = stationName.replace(/[^\u4e00-\u9fa5a-zA-Z0-9\s\-()]/g, '').trim();
-      const utter = new SpeechSynthesisUtterance(cleanName || stationName);
+      const cleanMsg = String(message).replace(/[^\u4e00-\u9fa5a-zA-Z0-9\s\-()，。！]/g, '').trim();
+      const utter = new SpeechSynthesisUtterance(cleanMsg || message);
       utter.lang = 'zh-TW';
-      utter.rate = 1.05;
-      utter.volume = 0.9;
+      utter.rate = 1.08;
+      utter.volume = 0.92;
       window.speechSynthesis.speak(utter);
     } catch (e) {}
+  }
+
+  function speakStationName(stationName) {
+    speakCarFeedback(stationName);
   }
 
   let stationEqMap = JSON.parse(localStorage.getItem('roy_station_eq_map')) || {};
@@ -2060,15 +2064,20 @@ function onChipTouchStart(e, idx) {
     document.getElementById('muteBtn').textContent = nextMute ? '🔇' : '🔊';
   }
 
-    let preFadeVolume = null;
+      let preFadeVolume = null;
+  let sleepEndTimestamp = 0;
+
   function setSleepTimer(minutes) {
     clearInterval(sleepTimerId);
     sleepTimerId = null;
+    sleepEndTimestamp = 0;
+
     if (preFadeVolume !== null) {
       changeVolume(preFadeVolume);
       document.getElementById('volumeSlider').value = preFadeVolume;
       preFadeVolume = null;
     }
+
     const badge = document.getElementById('sleepCountdown');
     const sel = document.getElementById('sleepSelect');
     let mins = 0;
@@ -2085,20 +2094,31 @@ function onChipTouchStart(e, idx) {
       mins = parseInt(minutes, 10);
     }
 
-    if (!mins) { badge.textContent = ''; return; }
+    if (!mins) {
+      badge.textContent = '';
+      speakCarFeedback('已關閉睡眠定時');
+      return;
+    }
+
+    sleepEndTimestamp = Date.now() + mins * 60 * 1000;
     sleepRemainingSec = mins * 60;
     updateSleepBadge();
+    speakCarFeedback(`設定 ${mins} 分鐘後關閉`);
+
     sleepTimerId = setInterval(() => {
-      sleepRemainingSec--;
+      sleepRemainingSec = Math.max(0, Math.ceil((sleepEndTimestamp - Date.now()) / 1000));
+
       if (sleepRemainingSec <= 15 && sleepRemainingSec > 0 && !activeAudio.paused) {
         if (preFadeVolume === null) preFadeVolume = parseFloat(activeAudio.volume) || 0.8;
         const faded = Math.max(0.02, +(preFadeVolume * (sleepRemainingSec / 15)).toFixed(2));
         audio.volume = faded;
         if (nativeAudio) nativeAudio.volume = faded;
       }
+
       if (sleepRemainingSec <= 0) {
         clearInterval(sleepTimerId);
         sleepTimerId = null;
+        sleepEndTimestamp = 0;
         badge.textContent = '💤 已自動停止';
         if (!activeAudio.paused) togglePlay();
         if (preFadeVolume !== null) {
@@ -2112,6 +2132,7 @@ function onChipTouchStart(e, idx) {
       }
     }, 1000);
   }
+
   function updateSleepBadge() {
     const m = String(Math.floor(sleepRemainingSec / 60)).padStart(2, '0');
     const s = String(sleepRemainingSec % 60).padStart(2, '0');
@@ -2172,6 +2193,31 @@ function onChipTouchStart(e, idx) {
   let isDirectStreamRec = false;
   let activeStreamReader = null;
 
+    const MAX_REC_CHUNK_BYTES = 80 * 1024 * 1024;
+  let recPartNumber = 1;
+
+  function flushRecordingSegment(stationName, mimeType, ext, partNum) {
+    if (!recordedChunks.length) return;
+    const blob = new Blob(recordedChunks, { type: mimeType });
+    recordedChunks = [];
+    recBytes = 0;
+
+    const url = URL.createObjectURL(blob);
+    const timeStamp = new Date().toISOString().slice(0, 19).replace(/:/g, '-');
+    const partTag = partNum > 1 ? `_Part${partNum}` : '';
+    const fileName = `${stationName}_${timeStamp}${partTag}.${ext}`;
+
+    savedRecordings.unshift({
+      name: fileName,
+      url,
+      blob,
+      mimeType,
+      time: new Date().toLocaleTimeString('zh-TW', { hour12: false }),
+      sizeMB: (blob.size / (1024 * 1024)).toFixed(2)
+    });
+    renderRecordingVault();
+  }
+
   function toggleRecording() {
     if ((mediaRecorder && mediaRecorder.state === 'recording') || isDirectStreamRec) {
       stopRecording();
@@ -2182,6 +2228,7 @@ function onChipTouchStart(e, idx) {
 
   async function startRecording() {
     if (activeAudio.paused || currentStationIndex < 0) {
+      speakCarFeedback('請先播放電台再錄音');
       return alert('請先開始播放電臺再進行錄音！');
     }
 
@@ -2196,11 +2243,13 @@ function onChipTouchStart(e, idx) {
     }
 
     const isHls = st.isHls || targetUrl.toLowerCase().includes('.m3u8');
+    recPartNumber = 1;
 
     const setRecUI = (active) => {
       const btn = document.getElementById('recordBtn');
       if (active) {
         requestWakeLock();
+        speakCarFeedback('開始錄音');
         btn.textContent = '⏹ 停止錄音';
         btn.classList.add('recording');
         recSeconds = 0;
@@ -2210,7 +2259,8 @@ function onChipTouchStart(e, idx) {
           recSeconds++;
           const mb = (recBytes / (1024 * 1024)).toFixed(1);
           const timeStr = `${String(Math.floor(recSeconds / 60)).padStart(2, '0')}:${String(recSeconds % 60).padStart(2, '0')}`;
-          document.getElementById('recTimer').textContent = `${timeStr} (${mb} MB)`;
+          const partLabel = recPartNumber > 1 ? ` [第${recPartNumber}段]` : '';
+          document.getElementById('recTimer').textContent = `${timeStr} (${mb} MB)${partLabel}`;
         }, 1000);
       } else {
         releaseWakeLock();
@@ -2276,6 +2326,9 @@ function onChipTouchStart(e, idx) {
                 if (buf && buf.byteLength > 0) {
                   recordedChunks.push(buf);
                   recBytes += buf.byteLength;
+                  if (recBytes >= MAX_REC_CHUNK_BYTES) {
+                    flushRecordingSegment(st.name, 'audio/aac', 'aac', recPartNumber++);
+                  }
                 }
               }
             }
@@ -2284,19 +2337,14 @@ function onChipTouchStart(e, idx) {
         } catch (err) {
           if (err.name !== 'AbortError') alert('警廣切片錄音中斷：' + err.message);
         } finally {
-          if (recordedChunks.length > 0) {
-            const blob = new Blob(recordedChunks, { type: 'audio/aac' });
-            const url = URL.createObjectURL(blob);
-            const fileName = `${st.name}_${new Date().toISOString().slice(0,19).replace(/:/g,'-')}.aac`;
-            savedRecordings.unshift({ name: fileName, url, blob, mimeType: 'audio/aac', time: new Date().toLocaleTimeString('zh-TW', { hour12: false }), sizeMB: (blob.size / (1024 * 1024)).toFixed(2) });
-            renderRecordingVault();
-          }
+          flushRecordingSegment(st.name, 'audio/aac', 'aac', recPartNumber);
           isDirectStreamRec = false;
           setRecUI(false);
         }
       })();
       return;
     }
+
     if (isIOS || !isHls) {
       isDirectStreamRec = true;
       recordedChunks = [];
@@ -2311,7 +2359,6 @@ function onChipTouchStart(e, idx) {
         const finalMime = isAac ? 'audio/aac' : 'audio/mpeg';
 
         setRecUI(true);
-
         const reader = response.body.getReader();
         activeStreamReader = reader;
         (async () => {
@@ -2322,17 +2369,14 @@ function onChipTouchStart(e, idx) {
               if (value && value.length > 0) {
                 recordedChunks.push(value);
                 recBytes += value.length;
+                if (recBytes >= MAX_REC_CHUNK_BYTES) {
+                  flushRecordingSegment(st.name, finalMime, ext, recPartNumber++);
+                }
               }
             }
           } catch (e) {
           } finally {
-            if (recordedChunks.length > 0) {
-              const blob = new Blob(recordedChunks, { type: finalMime });
-              const url = URL.createObjectURL(blob);
-              const fileName = `${st.name}_${new Date().toISOString().slice(0,19).replace(/:/g,'-')}.${ext}`;
-              savedRecordings.unshift({ name: fileName, url, blob, mimeType: finalMime, time: new Date().toLocaleTimeString('zh-TW', { hour12: false }), sizeMB: (blob.size / (1024 * 1024)).toFixed(2) });
-              renderRecordingVault();
-            }
+            flushRecordingSegment(st.name, finalMime, ext, recPartNumber);
             isDirectStreamRec = false;
           }
         })();
@@ -2367,11 +2411,7 @@ function onChipTouchStart(e, idx) {
       mediaRecorder.onstop = () => {
         const finalMime = mediaRecorder.mimeType || selectedType || 'audio/webm';
         const ext = finalMime.includes('mp4') ? 'm4a' : 'webm';
-        const blob = new Blob(recordedChunks, { type: finalMime });
-        const url = URL.createObjectURL(blob);
-        const fileName = `${st.name}_${new Date().toISOString().slice(0,19).replace(/:/g,'-')}.${ext}`;
-        savedRecordings.unshift({ name: fileName, url, blob, mimeType: finalMime, time: new Date().toLocaleTimeString('zh-TW', { hour12: false }), sizeMB: (blob.size / (1024 * 1024)).toFixed(2) });
-        renderRecordingVault();
+        flushRecordingSegment(st.name, finalMime, ext, recPartNumber);
       };
 
       mediaRecorder.start(1000);
@@ -2384,6 +2424,7 @@ function onChipTouchStart(e, idx) {
   function stopRecording() {
     isDirectStreamRec = false;
     releaseWakeLock();
+    speakCarFeedback('停止錄音並已儲存');
     if (activeStreamReader) {
       activeStreamReader.cancel().catch(() => {});
       activeStreamReader = null;
@@ -2401,6 +2442,7 @@ function onChipTouchStart(e, idx) {
     btn.classList.remove('recording');
     document.getElementById('recTimer').textContent = '';
   }
+
   function shareRecording(idx) {
     const rec = savedRecordings[idx];
     if (!rec || !rec.blob) return;
