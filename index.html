@@ -2411,13 +2411,59 @@ function onChipTouchStart(e, idx) {
     renderRecordingVault();
   }
 
-      let mediaSessionRetryTimer = null;
+        let mediaSessionRetryTimer = null;
+
+  function generateStationTextIcon(stationName) {
+    const canvas = document.createElement('canvas');
+    canvas.width = 512;
+    canvas.height = 512;
+    const ctx = canvas.getContext('2d');
+
+    // 1. 自動抓取你目前選用的 CYBER HUD 主題配色
+    const activeTheme = (typeof HUD_THEMES !== 'undefined' && HUD_THEMES.at(currentThemeIdx))
+      ? HUD_THEMES.at(currentThemeIdx)
+      : { dark: '#070b14', glow: '#00f3ff', green: '#00ff9d' };
+
+    // 2. 繪製深色背景與高對比霓虹外框
+    ctx.fillStyle = activeTheme.dark || '#070b14';
+    ctx.fillRect(0, 0, 512, 512);
+
+    ctx.strokeStyle = activeTheme.glow || '#00f3ff';
+    ctx.lineWidth = 28;
+    ctx.strokeRect(14, 14, 484, 484);
+
+    // 3. 智慧提取 2 個最有辨識度的電台簡稱（自動濾掉表情符號與括號）
+    const pureName = stationName
+      .replace(/\(.*?\)|（.*?）/g, '')
+      .replace(/[^\u4e00-\u9fa5a-zA-Z0-9]/g, '');
+
+    let shortLabel = '';
+    if (pureName.startsWith('中廣') && pureName.length >= 4) {
+      // 中廣系列自動取第 3～4 字，例如「中廣流行網」顯示「流行」、「中廣新聞網」顯示「新聞」
+      shortLabel = pureName.slice(2, 4);
+    } else if (/^[\u4e00-\u9fa5]/.test(pureName)) {
+      // 其他中文電台取前 2 個字，例如「飛碟」、「警廣」、「全國」
+      shortLabel = pureName.slice(0, 2);
+    } else {
+      // 英文電台取前 3 個大寫字母，例如「UFO」、「PBS」、「ICRT」
+      shortLabel = pureName.slice(0, 3).toUpperCase();
+    }
+
+    // 4. 在圖片正中央畫出超大發光字體
+    ctx.fillStyle = activeTheme.green || '#00ff9d';
+    ctx.font = '900 220px -apple-system, "PingFang TC", "Microsoft JhengHei", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(shortLabel || 'LIVE', 256, 272);
+
+    return canvas.toDataURL('image/png');
+  }
 
   function setupMediaSession(st, songTitle = '') {
     if (!('mediaSession' in navigator) || !st) return;
 
     const applyMetadata = () => {
-      const iconUrl = new URL('icon-512.png', window.location.href).href;
+      const dynamicIconUrl = generateStationTextIcon(st.name);
       const cleanIcy = songTitle ? songTitle.trim() : '';
 
       navigator.mediaSession.metadata = new MediaMetadata({
@@ -2425,7 +2471,7 @@ function onChipTouchStart(e, idx) {
         artist: cleanIcy ? `🎵 ${cleanIcy}` : `📻 ${st.category || '綜合'}頻道 // LIVE`,
         album: "Roy's Radio",
         artwork: [
-          { src: iconUrl, sizes: '512x512', type: 'image/png' }
+          { src: dynamicIconUrl, sizes: '512x512', type: 'image/png' }
         ]
       });
 
@@ -2440,6 +2486,7 @@ function onChipTouchStart(e, idx) {
       } catch (e) {}
     };
 
+    // 立即執行一次，並在 0.5 秒與 1.5 秒後各補送一次確保 iOS 順利抓到圖示
     applyMetadata();
 
     clearTimeout(mediaSessionRetryTimer);
@@ -2448,7 +2495,6 @@ function onChipTouchStart(e, idx) {
       setTimeout(applyMetadata, 1000);
     }, 500);
   }
-
 
   document.addEventListener('keydown', (e) => {
     if (['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement.tagName)) return;
