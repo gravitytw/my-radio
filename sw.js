@@ -1,4 +1,4 @@
-const CACHE_NAME = 'roys-radio-hud-v4.7';
+const CACHE_NAME = 'roys-radio-hud-v4.9';
 const STATIC_ASSETS = [
   './',
   './index.html',
