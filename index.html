@@ -2233,14 +2233,24 @@ function onChipTouchStart(e, idx) {
     document.getElementById('sleepCountdown').textContent = `⏳ ${m}:${s}`;
   }
 
-  function startIcyPolling(st, isHls) {
+    function startIcyPolling(st, isHls) {
     if (icyTimer) { clearInterval(icyTimer); icyTimer = null; }
     const icyEl = document.getElementById('icyMetadata');
     if (isHls) { icyEl.textContent = `🎵 HLS 串流直播中：${st.name}`; return; }
+
+    // 偵測手機是否開啟「低數據 / 省流量模式」
+    const isSaveData = navigator.connection && navigator.connection.saveData;
+    if (isSaveData) {
+      icyEl.textContent = `🎵 直播中（已偵測省流量模式，暫停背景曲目抓取）`;
+      return;
+    }
+
     icyEl.textContent = '🎵 正在偵測 ICY 節目曲目資訊...';
     fetchIcyMetadata(st.url);
-    icyTimer = setInterval(() => { if (!document.hidden && !activeAudio.paused) fetchIcyMetadata(st.url); }, 15000);
+    // 改為每 30 秒輪詢一次，省下一半額外網路流量與伺服器負擔
+    icyTimer = setInterval(() => { if (!document.hidden && !activeAudio.paused) fetchIcyMetadata(st.url); }, 30000);
   }
+
   async function fetchIcyMetadata(url) {
     const icyEl = document.getElementById('icyMetadata');
     try {
@@ -2548,14 +2558,20 @@ function onChipTouchStart(e, idx) {
     }
   }
 
-  function renderRecordingVault() {
+    function renderRecordingVault() {
     const vault = document.getElementById('recordingVault');
     const list = document.getElementById('recordingList');
     if (!savedRecordings.length) { vault.classList.add('hidden'); return; }
     vault.classList.remove('hidden');
     const canShareFiles = typeof navigator.canShare === 'function';
 
-    list.innerHTML = savedRecordings.map((rec, i) => `
+    // 計算目前錄音保險箱總佔用容量 (MB)
+    const totalMB = savedRecordings.reduce((sum, r) => sum + (parseFloat(r.sizeMB) || 0), 0);
+    const warnHtml = totalMB >= 300
+      ? `<div style="background:rgba(255,208,0,0.16);border:1px solid var(--accent-yellow);color:var(--accent-yellow);padding:6px 10px;border-radius:5px;font-size:0.8rem;margin-bottom:8px;">⚠️ 目前暫存錄音已達 <strong>${totalMB.toFixed(1)} MB</strong>，建議下載保存後刪除舊檔，避免手機瀏覽器空間不足。</div>`
+      : `<div style="font-size:0.78rem;color:var(--text-dim);margin-bottom:6px;">📦 目前暫存總容量：<strong style="color:var(--accent-green);">${totalMB.toFixed(1)} MB</strong>（共 ${savedRecordings.length} 個檔案）</div>`;
+
+    list.innerHTML = warnHtml + savedRecordings.map((rec, i) => `
       <div class="rec-item">
         <div style="flex:1;min-width:160px;">
           <strong style="font-size:0.88rem;">${escapeHTML(rec.name)}</strong>
@@ -2571,96 +2587,93 @@ function onChipTouchStart(e, idx) {
     `).join('');
   }
 
+
   function deleteRecording(idx) {
     URL.revokeObjectURL(savedRecordings[idx].url);
     savedRecordings.splice(idx, 1);
     renderRecordingVault();
   }
 
-          let mediaSessionRetryTimer = null;
-      function generateStationTextIcon(stationName) {
-    const canvas = document.createElement('canvas');
-    canvas.width = 512;
-    canvas.height = 512;
-    const ctx = canvas.getContext('2d');
+           let mediaSessionRetryTimer = null;
+  let lastArtworkBlobUrl = null;
 
-    const activeTheme = (typeof HUD_THEMES !== 'undefined' && HUD_THEMES.at(currentThemeIdx))
-      ? HUD_THEMES.at(currentThemeIdx)
-      : { dark: '#070b14', glow: '#00f3ff', green: '#00ff9d' };
+  function generateStationTextIconBlob(stationName) {
+    return new Promise((resolve) => {
+      const canvas = document.createElement('canvas');
+      canvas.width = 512;
+      canvas.height = 512;
+      const ctx = canvas.getContext('2d');
 
-    ctx.fillStyle = '#000000';
-    ctx.fillRect(0, 0, 512, 512);
+      const activeTheme = (typeof HUD_THEMES !== 'undefined' && HUD_THEMES.at(currentThemeIdx))
+        ? HUD_THEMES.at(currentThemeIdx)
+        : { dark: '#070b14', glow: '#00f3ff', green: '#00ff9d' };
 
-    const hour = new Date().getHours();
-    let timeEmoji = '🎧';
-    if (hour >= 5 && hour < 10) {
-      timeEmoji = '☕';
-    } else if (hour >= 10 && hour < 17) {
-      timeEmoji = '🎧';
-    } else if (hour >= 17 && hour < 21) {
-      timeEmoji = '🌇';
-    } else {
-      timeEmoji = '🌙';
-    }
+      ctx.fillStyle = '#000000';
+      ctx.fillRect(0, 0, 512, 512);
 
-    ctx.font = '210px "Apple Color Emoji", "Segoe UI Emoji", sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(timeEmoji, 256, 152);
+      const hour = new Date().getHours();
+      let timeEmoji = '🎧';
+      if (hour >= 5 && hour < 10) timeEmoji = '☕';
+      else if (hour >= 10 && hour < 17) timeEmoji = '🎧';
+      else if (hour >= 17 && hour < 21) timeEmoji = '🌇';
+      else timeEmoji = '🌙';
 
-    ctx.strokeStyle = activeTheme.glow || '#00f3ff';
-    ctx.lineWidth = 8;
-    ctx.beginPath();
-    ctx.moveTo(20, 290);
-    ctx.lineTo(492, 290);
-    ctx.stroke();
+      ctx.font = '210px "Apple Color Emoji", "Segoe UI Emoji", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(timeEmoji, 256, 152);
 
-    const pureName = stationName
-      .replace(/\(.*?\)|（.*?）/g, '')
-      .replace(/[^\u4e00-\u9fa5a-zA-Z0-9]/g, '');
+      ctx.strokeStyle = activeTheme.glow || '#00f3ff';
+      ctx.lineWidth = 8;
+      ctx.beginPath();
+      ctx.moveTo(20, 290);
+      ctx.lineTo(492, 290);
+      ctx.stroke();
 
-    const CUSTOM_SHORT_MAP = {
-      'ICRT': 'ICRT',
-      'HITFM': 'HIT',
-      'UFO': '飛碟',
-      '中廣流行': '流行',
-      '中廣新聞': '新聞',
-      '中廣音樂': 'iRadio',
-      '台北愛樂': '愛樂',
-      '亞洲電台': '亞洲',
-      '全國廣播': '全國',
-      '警廣全國': '警廣',
-      '警廣臺中': '警廣',
-      '警廣台北': '警廣'
-    };
+      const pureName = stationName
+        .replace(/\(.*?\)|（.*?）/g, '')
+        .replace(/[^\u4e00-\u9fa5a-zA-Z0-9]/g, '');
 
-    let shortLabel = '';
-    const matchedKey = Object.keys(CUSTOM_SHORT_MAP).find(k => pureName.toUpperCase().includes(k));
-    if (matchedKey) {
-      shortLabel = CUSTOM_SHORT_MAP[matchedKey];
-    } else if (/^[\u4e00-\u9fa5]/.test(pureName)) {
-      shortLabel = pureName.slice(0, 2);
-    } else {
-      shortLabel = pureName.slice(0, 4).toUpperCase();
-    }
+      const CUSTOM_SHORT_MAP = {
+        'ICRT': 'ICRT', 'HITFM': 'HIT', 'UFO': '飛碟',
+        '中廣流行': '流行', '中廣新聞': '新聞', '中廣音樂': 'iRadio',
+        '台北愛樂': '愛樂', '亞洲電台': '亞洲', '全國廣播': '全國',
+        '警廣全國': '警廣', '警廣臺中': '警廣', '警廣台北': '警廣'
+      };
 
-    const finalLabel = shortLabel || 'LIVE';
-    const fontSize = finalLabel.length >= 5 ? 115 : (finalLabel.length === 4 ? 135 : (finalLabel.length === 3 ? 160 : 185));
+      let shortLabel = '';
+      const matchedKey = Object.keys(CUSTOM_SHORT_MAP).find(k => pureName.toUpperCase().includes(k));
+      if (matchedKey) shortLabel = CUSTOM_SHORT_MAP[matchedKey];
+      else if (/^[\u4e00-\u9fa5]/.test(pureName)) shortLabel = pureName.slice(0, 2);
+      else shortLabel = pureName.slice(0, 4).toUpperCase();
 
-    ctx.fillStyle = activeTheme.green || '#00ff9d';
-    ctx.shadowColor = activeTheme.glow || '#00f3ff';
-    ctx.shadowBlur = 14;
-    ctx.font = `900 ${fontSize}px -apple-system, "PingFang TC", "Microsoft JhengHei", sans-serif`;
-    ctx.fillText(finalLabel, 256, 408);
+      const finalLabel = shortLabel || 'LIVE';
+      const fontSize = finalLabel.length >= 5 ? 115 : (finalLabel.length === 4 ? 135 : (finalLabel.length === 3 ? 160 : 185));
 
-    return canvas.toDataURL('image/png');
+      ctx.fillStyle = activeTheme.green || '#00ff9d';
+      ctx.shadowColor = activeTheme.glow || '#00f3ff';
+      ctx.shadowBlur = 14;
+      ctx.font = `900 ${fontSize}px -apple-system, "PingFang TC", "Microsoft JhengHei", sans-serif`;
+      ctx.fillText(finalLabel, 256, 408);
+
+      canvas.toBlob((blob) => {
+        if (blob) {
+          const newUrl = URL.createObjectURL(blob);
+          if (lastArtworkBlobUrl) URL.revokeObjectURL(lastArtworkBlobUrl);
+          lastArtworkBlobUrl = newUrl;
+          resolve(newUrl);
+        } else {
+          resolve(canvas.toDataURL('image/png'));
+        }
+      }, 'image/png');
+    });
   }
 
   function setupMediaSession(st, songTitle = '') {
     if (!('mediaSession' in navigator) || !st) return;
 
-    const applyMetadata = () => {
-      const dynamicIconUrl = generateStationTextIcon(st.name);
+    const applyMetadata = async () => {
+      const dynamicIconUrl = await generateStationTextIconBlob(st.name);
       const cleanIcy = songTitle ? songTitle.trim() : '';
 
       navigator.mediaSession.metadata = new MediaMetadata({
