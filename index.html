@@ -519,6 +519,21 @@
       order: 4;
       margin-top: 6px;
     }
+    /* === 3. 車用模式隱藏帳號按鈕防誤觸 + 待機呼吸引導 === */
+    body.car-mode #openAuthBtn,
+    body.car-mode #logoutBtn,
+    body.car-mode #currentUserNickname {
+      display: none !important;
+    }
+    @keyframes idleGuidePulse {
+      0%, 100% { box-shadow: 0 0 6px rgba(0, 255, 157, 0.25); }
+      50% { box-shadow: 0 0 14px rgba(0, 255, 157, 0.75); border-color: var(--accent-green); }
+    }
+    .btn-idle-guide {
+      animation: idleGuidePulse 2s infinite;
+      color: var(--accent-green) !important;
+      border-color: var(--accent-green) !important;
+    }
 
   </style>
 </head>
@@ -562,19 +577,16 @@
       <button id="logoutBtn" class="btn-pink hidden" onclick="logout()">登出電臺</button>
     </div>
   </div>
-  <div id="playerSection">
+   <div id="playerSection">
     <div class="hud-box">
-      <h2>🌌 Roy 的廣播電臺</h2>
-      <div class="status-panel" id="swipeTouchArea" title="手機端可左右滑動切換頻道">
+      <div class="status-panel" id="swipeTouchArea" onclick="if(currentStationIndex < 0) toggleQuickGrid(true)" title="手機端可左右滑動切換頻道，待機時點擊可展開選台牆">
         <div>
           <span id="connBadge" class="status-badge">待機中</span>
           <strong id="nowPlayingTitle">未選擇電臺</strong>
           <span id="bufferSpinner" style="color:var(--accent-yellow);margin-left:8px;"></span>
-
-       <span id="streamTelemetryTag" class="telemetry-tag">STANDBY // BUF 0.0s</span>
-
+          <span id="streamTelemetryTag" class="telemetry-tag">STANDBY // BUF 0.0s</span>
         </div>
-        <div class="icy-marquee" id="icyMetadata">🎵 即時節目資訊 (ICY)：等待串流連線...（手機可左右滑動面板切台）</div>
+        <div class="icy-marquee" id="icyMetadata">🎵 即時節目資訊 (ICY)：待機中（點擊此處或下方快捷選台牆即可一鍵收聽）</div>
       </div>
 
       <div class="visualizer-wrap">
@@ -611,7 +623,8 @@
           <option value="">-- 請選擇電臺 --</option>
         </select>
         <div style="margin-bottom:10px;text-align:right;">
-          <button type="button" id="toggleQuickGridBtn" class="btn-mini" onclick="toggleQuickGrid()">⚡ 快捷選台牆 ▼</button>
+          <button type="button" id="toggleQuickGridBtn" class="btn-mini btn-idle-guide" onclick="toggleQuickGrid()">⚡ 快捷選台牆 ▼</button>
+
         </div>
         <div id="quickStationGrid" class="quick-grid hidden"></div>
       </div>
@@ -673,7 +686,8 @@
 
             <div id="recordingVault" class="rec-vault hidden">
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
-          <span style="font-size:0.88rem;color:var(--accent-pink);font-weight:bold;">🎙️ 錄音暫存保險箱（重整網頁不遺失）：</span>
+          <span style="font-size:0.88rem;color:var(--accent-pink);font-weight:bold;">🎙️ 錄音暫存保險箱（支援重整保留｜滿 80MB 自動分段）：</span>
+
           <label style="font-size:0.84rem;color:var(--accent-green);cursor:pointer;display:flex;align-items:center;gap:5px;">
             <input type="checkbox" id="autoDownloadRecChk" style="width:auto;margin:0;" onchange="localStorage.setItem('roy_auto_dl_rec', this.checked ? '1' : '0')" />
             💾 停止錄音時自動下載
@@ -1971,6 +1985,9 @@ function onChipTouchStart(e, idx) {
     }
 
     document.getElementById('nowPlayingTitle').textContent = st.name;
+ const qBtn = document.getElementById('toggleQuickGridBtn');
+ if (qBtn) qBtn.classList.remove('btn-idle-guide');
+
     speakStationName(st.name);
     if (st.note) document.getElementById('icyMetadata').textContent = `📝 節目備忘：${st.note}`;
     setStatus('連線中...', 'warn', '⏳ 載入串流...');
@@ -2019,12 +2036,19 @@ function onChipTouchStart(e, idx) {
       hls.loadSource(st.url);
       hls.attachMedia(audio);
       hls.on(Hls.Events.MANIFEST_PARSED, () => audio.play().catch(handleStreamError));
-      hls.on(Hls.Events.ERROR, (event, data) => {
-        if (data.fatal) {
-          if (hls) { hls.destroy(); hls = null; }
-          handleStreamError();
-        }
-      });
+         hls.on(Hls.Events.ERROR, (event, data) => {
+     if (data.fatal) {
+       if (data.type === Hls.ErrorTypes.NETWORK_ERROR && retryCount < MAX_RETRIES) {
+         retryCount++;
+         setStatus('訊號重整中', 'warn', `🔄 嘗試恢復 HLS 連線 (${retryCount}/${MAX_RETRIES})...`);
+         hls.startLoad();
+         return;
+       }
+       if (hls) { hls.destroy(); hls = null; }
+       handleStreamError();
+     }
+   });
+
     } else {
       audio.src = st.url;
       audio.play().catch(() => {
@@ -3399,16 +3423,14 @@ function onTouchDragStart(e, idx) {
     setInterval(backupToSafeVault, 30000);
   })();
   // === 全自動版本號與更新時間同步器（日後更新只需改這兩行） ===
-  const APP_VERSION = 'v4.6';
-  const APP_BUILD_TIME = '2026-11-30 11:20';
+    // === 全自動版本號與更新時間同步器（日後更新只需改這兩行） ===
+  const APP_VERSION = 'v4.7';
+  const APP_BUILD_TIME = '2026-11-30 20:54';
 
   (function syncAppVersionAndTimeUI() {
-    // 1. 自動更新網頁頂部 <h1> 主標題版本號，並加上更新時間標籤
     const h1 = document.querySelector('h1');
     if (h1) {
-      if (/v\d+\.\d+/i.test(h1.textContent)) {
-        h1.textContent = h1.textContent.replace(/v\d+\.\d+/i, APP_VERSION);
-      }
+      h1.innerHTML = h1.innerHTML.replace(/v\d+\.\d+/i, APP_VERSION);
       let buildTag = document.getElementById('appBuildTimeTag');
       if (!buildTag) {
         buildTag = document.createElement('span');
@@ -3418,8 +3440,6 @@ function onTouchDragStart(e, idx) {
       }
       buildTag.textContent = `(更新：${APP_BUILD_TIME})`;
     }
-
-    // 2. 自動更新瀏覽器分頁標題
     if (/v\d+\.\d+/i.test(document.title)) {
       document.title = document.title.replace(/v\d+\.\d+/i, APP_VERSION);
     }
@@ -3428,3 +3448,4 @@ function onTouchDragStart(e, idx) {
 </script>
 </body>
 </html>
+
