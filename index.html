@@ -3393,6 +3393,75 @@ function onTouchDragStart(e, idx) {
     restoreFromSafeVaultIfNeeded();
     setInterval(backupToSafeVault, 30000);
   })();
+  // === 全自動版本號與更新時間同步器（日後更新只需改這兩行） ===
+  const APP_VERSION = 'v4.6';
+  const APP_BUILD_TIME = '2026-11-30 11:20';
+
+  (function syncAppVersionAndTimeUI() {
+    // 1. 自動更新網頁頂部 <h1> 主標題版本號，並加上更新時間標籤
+    const h1 = document.querySelector('h1');
+    if (h1) {
+      if (/v\d+\.\d+/i.test(h1.textContent)) {
+        h1.textContent = h1.textContent.replace(/v\d+\.\d+/i, APP_VERSION);
+      }
+      let buildTag = document.getElementById('appBuildTimeTag');
+      if (!buildTag) {
+        buildTag = document.createElement('span');
+        buildTag.id = 'appBuildTimeTag';
+        buildTag.style.cssText = 'display:inline-block; font-size:0.75rem; font-weight:normal; color:var(--text-dim); margin-left:10px; vertical-align:middle; letter-spacing:0;';
+        h1.appendChild(buildTag);
+      }
+      buildTag.textContent = `(更新：${APP_BUILD_TIME})`;
+    }
+
+    // 2. 自動更新瀏覽器分頁標題
+    if (/v\d+\.\d+/i.test(document.title)) {
+      document.title = document.title.replace(/v\d+\.\d+/i, APP_VERSION);
+    }
+  })();
+  // === 全自動版本號（讀取 sw.js）＋ 全自動抓取 GitHub 上傳更新時間 ===
+  (async function autoSyncVersionAndBuildTime() {
+    // 1. 自動抓取網頁檔案在 GitHub 伺服器的最後修改時間
+    const modDate = new Date(document.lastModified);
+    const pad = n => String(n).padStart(2, '0');
+    const autoBuildTime = isNaN(modDate.getTime())
+      ? ''
+      : `${modDate.getFullYear()}-${pad(modDate.getMonth() + 1)}-${pad(modDate.getDate())} ${pad(modDate.getHours())}:${pad(modDate.getMinutes())}`;
+
+    // 2. 自動從 sw.js 讀取最新的版本號碼（例如 v4.6）
+    let detectedVersion = '';
+    try {
+      const swRes = await fetch('sw.js?t=' + Date.now(), { cache: 'no-store' });
+      if (swRes.ok) {
+        const swText = await swRes.text();
+        const verMatch = swText.match(/v\d+\.\d+(\.\d+)?/i);
+        if (verMatch) detectedVersion = verMatch[0];
+      }
+    } catch (e) {}
+
+    // 3. 自動更新網頁頂部 <h1> 主標題版本號與更新時間
+    const h1 = document.querySelector('h1');
+    if (h1) {
+      if (detectedVersion && /v\d+\.\d+(\.\d+)?/i.test(h1.textContent)) {
+        h1.textContent = h1.textContent.replace(/v\d+\.\d+(\.\d+)?/i, detectedVersion);
+      }
+      let buildTag = document.getElementById('appBuildTimeTag');
+      if (!buildTag) {
+        buildTag = document.createElement('span');
+        buildTag.id = 'appBuildTimeTag';
+        buildTag.style.cssText = 'display:inline-block; font-size:0.75rem; font-weight:normal; color:var(--text-dim); margin-left:10px; vertical-align:middle; letter-spacing:0;';
+        h1.appendChild(buildTag);
+      }
+      if (autoBuildTime) {
+        buildTag.textContent = `(更新：${autoBuildTime})`;
+      }
+    }
+
+    // 4. 自動更新瀏覽器分頁標題
+    if (detectedVersion && /v\d+\.\d+(\.\d+)?/i.test(document.title)) {
+      document.title = document.title.replace(/v\d+\.\d+(\.\d+)?/i, detectedVersion);
+    }
+  })();
 
 </script>
 </body>
