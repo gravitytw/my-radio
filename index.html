@@ -2430,7 +2430,7 @@ function onChipTouchStart(e, idx) {
     });
   }
 
-  async function generateStationTextIcon(stationName) {
+    async function generateStationTextIcon(stationName) {
     const canvas = document.createElement('canvas');
     canvas.width = 512;
     canvas.height = 512;
@@ -2444,28 +2444,24 @@ function onChipTouchStart(e, idx) {
     ctx.fillStyle = activeTheme.dark || '#070b14';
     ctx.fillRect(0, 0, 512, 512);
 
-    // 2. 上半部（高度 0 ~ 332px）完整原汁原味繪製原本的 APP 圖示，不加任何暗色遮罩
+    // 2. 上半部（0 ~ 302px）滿版繪製原版 APP 圖示，去除外框以爭取最大顯示面積
     const baseImg = await loadBaseAppIcon();
     if (baseImg) {
-      ctx.drawImage(baseImg, 0, 0, 512, 332);
+      ctx.drawImage(baseImg, 0, 0, 512, 302);
     }
 
-    // 3. 底部（高度 332 ~ 512px，佔 35%）繪製深黑橫幅與霓虹分隔線
-    ctx.fillStyle = '#050811';
-    ctx.fillRect(0, 332, 512, 180);
+    // 3. 底部（302 ~ 512px，高度 210px）繪製純黑高對比橫幅與細緻霓虹分隔線
+    ctx.fillStyle = '#03050a';
+    ctx.fillRect(0, 302, 512, 210);
 
     ctx.strokeStyle = activeTheme.glow || '#00f3ff';
-    ctx.lineWidth = 10;
+    ctx.lineWidth = 6;
     ctx.beginPath();
-    ctx.moveTo(0, 332);
-    ctx.lineTo(512, 332);
+    ctx.moveTo(0, 302);
+    ctx.lineTo(512, 302);
     ctx.stroke();
 
-    // 4. 外圍高對比霓虹邊框
-    ctx.lineWidth = 20;
-    ctx.strokeRect(10, 10, 492, 492);
-
-    // 5. 智慧提取 2 個最有辨識度的電台簡稱
+    // 4. 智慧提取 2 個最有辨識度的電台簡稱
     const pureName = stationName
       .replace(/\(.*?\)|（.*?）/g, '')
       .replace(/[^\u4e00-\u9fa5a-zA-Z0-9]/g, '');
@@ -2479,14 +2475,14 @@ function onChipTouchStart(e, idx) {
       shortLabel = pureName.slice(0, 3).toUpperCase();
     }
 
-    // 6. 在底部橫幅正中央畫出發光電台大字
+    // 5. 將發光電台大字放大到極限（185px），幾乎撐滿整個底部橫幅
     ctx.fillStyle = activeTheme.green || '#00ff9d';
     ctx.shadowColor = activeTheme.glow || '#00f3ff';
-    ctx.shadowBlur = 14;
-    ctx.font = '900 135px -apple-system, "PingFang TC", "Microsoft JhengHei", sans-serif';
+    ctx.shadowBlur = 12;
+    ctx.font = '900 185px -apple-system, "PingFang TC", "Microsoft JhengHei", sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(shortLabel || 'LIVE', 256, 425);
+    ctx.fillText(shortLabel || 'LIVE', 256, 412);
 
     return canvas.toDataURL('image/png');
   }
