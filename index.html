@@ -964,7 +964,7 @@
       } catch (e) {}
     }
   }
-    function releaseWakeLock() {
+      function releaseWakeLock() {
     const isRec = (mediaRecorder && mediaRecorder.state === 'recording') || isDirectStreamRec;
     const isCar = document.body.classList.contains('car-mode');
     if (isRec || isCar) return;
@@ -973,6 +973,17 @@
       wakeLockSentinel = null;
     }
   }
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') {
+      const isRec = (mediaRecorder && mediaRecorder.state === 'recording') || isDirectStreamRec;
+      const isCar = document.body.classList.contains('car-mode');
+      if (isRec || isCar) {
+        requestWakeLock();
+      }
+    }
+  });
+
 
   let sleepTimerId = null;
   let sleepRemainingSec = 0;
@@ -1300,7 +1311,10 @@
     renderListeningStats();
   }
 
-  let statSaveTick = 0;
+    let statSaveTick = 0;
+  let lastAudioTime = 0;
+  let freezeSeconds = 0;
+
   setInterval(() => {
     const now = new Date();
     document.getElementById('clockDisplay').textContent = `📅 ${now.toLocaleString('zh-TW', { hour12: false })}`;
@@ -1341,8 +1355,24 @@
         localStorage.setItem('roy_listening_stats', JSON.stringify(listeningStats));
         renderListeningStats();
       }
+
+      if (!isUserPaused) {
+        if (activeAudio.currentTime === lastAudioTime) {
+          freezeSeconds++;
+          if (freezeSeconds >= 6) {
+            freezeSeconds = 0;
+            startStream(currentStationIndex);
+          }
+        } else {
+          freezeSeconds = 0;
+          lastAudioTime = activeAudio.currentTime;
+        }
+      }
+    } else {
+      freezeSeconds = 0;
     }
   }, 1000);
+
   function openAuthModal() { document.getElementById('authModal').classList.add('show'); }
   function closeAuthModal() { document.getElementById('authModal').classList.remove('show'); }
   function switchAuthView(boxId) {
@@ -2412,7 +2442,7 @@ function onChipTouchStart(e, idx) {
   }
 
           let mediaSessionRetryTimer = null;
-    function generateStationTextIcon(stationName) {
+      function generateStationTextIcon(stationName) {
     const canvas = document.createElement('canvas');
     canvas.width = 512;
     canvas.height = 512;
@@ -2422,30 +2452,26 @@ function onChipTouchStart(e, idx) {
       ? HUD_THEMES.at(currentThemeIdx)
       : { dark: '#070b14', glow: '#00f3ff', green: '#00ff9d' };
 
-    // 1. 填滿純黑背景，讓縮圖與 iPhone 動態島外殼完美融為一體
     ctx.fillStyle = '#000000';
     ctx.fillRect(0, 0, 512, 512);
 
-    // 2. 依目前收聽時段自動挑選情境 Emoji
     const hour = new Date().getHours();
     let timeEmoji = '🎧';
     if (hour >= 5 && hour < 10) {
-      timeEmoji = '☕'; // 早晨時段 (05:00 - 09:59)
+      timeEmoji = '☕';
     } else if (hour >= 10 && hour < 17) {
-      timeEmoji = '🎧'; // 日間時段 (10:00 - 16:59)
+      timeEmoji = '🎧';
     } else if (hour >= 17 && hour < 21) {
-      timeEmoji = '🌇'; // 黃昏傍晚 (17:00 - 20:59)
+      timeEmoji = '🌇';
     } else {
-      timeEmoji = '🌙'; // 深夜電台 (21:00 - 04:59)
+      timeEmoji = '🌙';
     }
 
-    // 3. 上半部（0 ~ 285px）繪製超大高對比情境 Emoji
     ctx.font = '210px "Apple Color Emoji", "Segoe UI Emoji", sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(timeEmoji, 256, 152);
 
-    // 4. 中間霓虹光線分隔條
     ctx.strokeStyle = activeTheme.glow || '#00f3ff';
     ctx.lineWidth = 8;
     ctx.beginPath();
@@ -2453,26 +2479,43 @@ function onChipTouchStart(e, idx) {
     ctx.lineTo(492, 290);
     ctx.stroke();
 
-    // 5. 智慧提取 2 個最有辨識度的電台簡稱
     const pureName = stationName
       .replace(/\(.*?\)|（.*?）/g, '')
       .replace(/[^\u4e00-\u9fa5a-zA-Z0-9]/g, '');
 
+    const CUSTOM_SHORT_MAP = {
+      'ICRT': 'ICRT',
+      'HITFM': 'HIT',
+      'UFO': '飛碟',
+      '中廣流行': '流行',
+      '中廣新聞': '新聞',
+      '中廣音樂': 'iRadio',
+      '台北愛樂': '愛樂',
+      '亞洲電台': '亞洲',
+      '全國廣播': '全國',
+      '警廣全國': '警廣',
+      '警廣臺中': '警廣',
+      '警廣台北': '警廣'
+    };
+
     let shortLabel = '';
-    if (pureName.startsWith('中廣') && pureName.length >= 4) {
-      shortLabel = pureName.slice(2, 4);
+    const matchedKey = Object.keys(CUSTOM_SHORT_MAP).find(k => pureName.toUpperCase().includes(k));
+    if (matchedKey) {
+      shortLabel = CUSTOM_SHORT_MAP[matchedKey];
     } else if (/^[\u4e00-\u9fa5]/.test(pureName)) {
       shortLabel = pureName.slice(0, 2);
     } else {
-      shortLabel = pureName.slice(0, 3).toUpperCase();
+      shortLabel = pureName.slice(0, 4).toUpperCase();
     }
 
-    // 6. 下半部（290 ~ 512px）繪製極大化發光電台簡稱
+    const finalLabel = shortLabel || 'LIVE';
+    const fontSize = finalLabel.length >= 5 ? 115 : (finalLabel.length === 4 ? 135 : (finalLabel.length === 3 ? 160 : 185));
+
     ctx.fillStyle = activeTheme.green || '#00ff9d';
     ctx.shadowColor = activeTheme.glow || '#00f3ff';
     ctx.shadowBlur = 14;
-    ctx.font = '900 185px -apple-system, "PingFang TC", "Microsoft JhengHei", sans-serif';
-    ctx.fillText(shortLabel || 'LIVE', 256, 408);
+    ctx.font = `900 ${fontSize}px -apple-system, "PingFang TC", "Microsoft JhengHei", sans-serif`;
+    ctx.fillText(finalLabel, 256, 408);
 
     return canvas.toDataURL('image/png');
   }
