@@ -1054,7 +1054,7 @@
     if (isRec || isCar) return;
     if (wakeLockSentinel) {
       wakeLockSentinel.release().catch(() => {});
-      wakeLockSentinel = null;
+      
     }
   }
 
