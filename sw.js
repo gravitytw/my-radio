@@ -1,71 +1,37 @@
-const CACHE_NAME = 'roy-radio-v4.7';
-const STATIC_ASSETS = [
-  './',
-  './index.html',
-  './manifest.json',
-  './icon-512.png'
-];
-
-self.addEventListener('install', (event) => {
-  event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(STATIC_ASSETS))
-  );
+// Roy's Radio service worker v4.4
+// HTML / version.json / sw.js: network-first (always fresh, fixes version drift)
+// css/js/icons (versioned with ?v=): cache-first
+// Audio streams & cross-origin: never intercepted.
+const CACHE = 'roy-radio-v4.4';
+const CORE = ['./index.html', './manifest.json', './version.json', './icon-192.png', './icon-512.png',
+  './css/style.css?v=4.4'];
+self.addEventListener('install', (e) => {
+  e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE)).catch(() => {}));
 });
-
-self.addEventListener('message', (event) => {
-  if (event.data && event.data.type === 'SKIP_WAITING') {
-    self.skipWaiting();
-  }
+self.addEventListener('activate', (e) => {
+  e.waitUntil(caches.keys().then(keys =>
+    Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k)))
+  ).then(() => self.clients.claim()));
 });
-
-self.addEventListener('activate', (event) => {
-  event.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(
-        keys.map((key) => {
-          if (key !== CACHE_NAME) {
-            return caches.delete(key);
-          }
-        })
-      )
-    ).then(() => self.clients.claim())
-  );
+self.addEventListener('message', (e) => {
+  if (e.data && e.data.type === 'SKIP_WAITING') self.skipWaiting();
 });
-
-self.addEventListener('fetch', (event) => {
-  const req = event.request;
-  const url = req.url;
-
-  if (
-    req.method !== 'GET' ||
-    url.includes('.m3u8') ||
-    url.includes('.ts') ||
-    url.includes('.aac') ||
-    url.includes('.mp3') ||
-    url.includes('.m4a') ||
-    url.includes('revma.com') ||
-    url.includes('pbs.gov.tw') ||
-    url.includes('workers.dev') ||
-    url.includes('googleapis.com') ||
-    url.includes('gstatic.com')
-  ) {
+self.addEventListener('fetch', (e) => {
+  const url = new URL(e.request.url);
+  if (e.request.method !== 'GET' || url.origin !== self.location.origin) return;
+  const isFresh = url.pathname.endsWith('.html') || url.pathname.endsWith('version.json') ||
+    url.pathname.endsWith('sw.js') || url.pathname.endsWith('/');
+  if (isFresh) {
+    e.respondWith(fetch(e.request).then(res => {
+      const copy = res.clone();
+      caches.open(CACHE).then(c => c.put(e.request, copy)).catch(() => {});
+      return res;
+    }).catch(() => caches.match(e.request)));
     return;
   }
-
-  if (req.mode === 'navigate') {
-    event.respondWith(
-      fetch(req)
-        .then((res) => {
-          const copy = res.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(req, copy));
-          return res;
-        })
-        .catch(() => caches.match('./index.html'))
-    );
-    return;
-  }
-
-  event.respondWith(
-    caches.match(req).then((cached) => cached || fetch(req))
-  );
+  e.respondWith(caches.match(e.request).then(hit => hit || fetch(e.request).then(res => {
+    const copy = res.clone();
+    caches.open(CACHE).then(c => c.put(e.request, copy)).catch(() => {});
+    return res;
+  })));
 });
