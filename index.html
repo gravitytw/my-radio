@@ -901,9 +901,8 @@
     localStorage.setItem('roy_hud_theme', currentThemeIdx);
     applyHudTheme(currentThemeIdx);
   }
-  let wakeLockSentinel = null;
-  function toggleCarMode(forceState) {
 
+    function toggleCarMode(forceState) {
     const isCar = typeof forceState === 'boolean'
       ? document.body.classList.toggle('car-mode', forceState)
       : document.body.classList.toggle('car-mode');
@@ -1054,7 +1053,7 @@
     if (isRec || isCar) return;
     if (wakeLockSentinel) {
       wakeLockSentinel.release().catch(() => {});
-      
+      wakeLockSentinel = null;
     }
   }
 
