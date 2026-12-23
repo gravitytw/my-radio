@@ -787,6 +787,10 @@
     </div>
   </div>
 </div>
+<div style="text-align:center;font-size:0.76rem;color:var(--text-dim);padding:12px 10px 24px;line-height:1.6;">
+  <div>⚠️ 串流版權均歸原廣播電臺所有，本頁僅提供公開網址聚合與播放。</div>
+  <div>🎙️ 錄音僅供個人離線時間平移使用，請勿公開散布或商用。</div>
+</div>
 
 <div id="authModal" class="custom-modal-backdrop" onclick="if(event.target===this) closeAuthModal()">
   <div class="custom-modal-box">
@@ -1003,7 +1007,7 @@
   }
   initFirebaseSafe();
   const _H = "https://";
-  const _R = _H + "://revma.com";
+  const _R = _H + "https://ihrhls.com";
   const _P = _H + "stream.pbs.gov.tw/live/";
   const PRESET_STATIONS = [
     { name: "🔵中廣流行網(I like radio)", url: _R + "aw9uqyxy2tzuv", category: "音樂" },
@@ -1026,6 +1030,7 @@
   let stationHealthMap = {};
 
   let retryCount = 0;
+  let useNativeFallback = false;
   const MAX_RETRIES = 5;
   let retryTimer = null;
   let isUserPaused = true;
@@ -1991,7 +1996,8 @@ function onChipTouchStart(e, idx) {
 
     function startStream(idx, forceHls = false, isRetry = false) {
     clearTimeout(retryTimer);
-    if (!isRetry) retryCount = 0;
+   if (!isRetry) { retryCount = 0; useNativeFallback = false; }
+
 
     isUserPaused = false;
     currentStationIndex = idx;
@@ -2131,6 +2137,18 @@ function onChipTouchStart(e, idx) {
 
   function handleStreamError() {
     if (isUserPaused || currentStationIndex < 0) return;
+    if (retryCount === 2 && !useNativeFallback && nativeAudio) {
+  useNativeFallback = true;
+  stopAllAudio();
+  activeAudio = nativeAudio;
+  isVisSimulated = true;
+  setStatus('切換相容模式', 'warn', '🔄 啟用無 CORS 備援播放...');
+  activeAudio.volume = document.getElementById('volumeSlider').value;
+  activeAudio.src = stations[currentStationIndex].url;
+  activeAudio.play().catch(handleStreamError);
+  return;
+}
+
     if (retryCount >= MAX_RETRIES) {
       setStatus('連線失敗', 'err', '❌ 已達最大重連次數，請檢查網址或手動重試');
       stopTitleMarquee("❌ [連線失敗]");
