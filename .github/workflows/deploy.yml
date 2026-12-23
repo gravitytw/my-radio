@@ -1,0 +1,71 @@
+內容如下，整段複製貼上：
+
+yaml
+name: Deploy (GitHub Pages + Firebase, single source)
+
+# Push to main publishes the SAME _site/ build to both hosts,
+# so GitHub Pages and Firebase can never drift to different versions.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build _site (single source)
+        run: bash scripts/build-site.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: site
+          path: _site
+
+  deploy-pages:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: site
+          path: _site
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: deployment
+        uses: actions/deploy-pages@v4
+
+  deploy-firebase:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: site
+          path: _site
+      # Requires repo secret FIREBASE_SERVICE_ACCOUNT: JSON key of a Google
+      # service account with the "Firebase Hosting Admin" role.
+      # (Legacy FIREBASE_TOKEN from `firebase login:ci` also works with
+      #  firebaseExtended/action-hosting-deploy via firebaseToken input,
+      #  but service account is the recommended, non-expiring route.)
+      - uses: FirebaseExtended/action-hosting-deploy@v0
+        with:
+          repoToken: ${{ secrets.GITHUB_TOKEN }}
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          channelId: live
+          projectId: roy-radio
