@@ -595,3 +595,5 @@ body.car-mode .programme-meta{font-size:1.25rem}
 body.car-mode .programme-desc{display:none}
 .programme-text{flex:1;min-width:0}
 #programmeEditBtn{flex:0 0 auto;align-self:flex-start}
+.programme-actions{display:flex;flex-direction:column;gap:6px;flex:0 0 auto;align-self:center}
+.programme-actions .btn-mini{width:100%;text-align:center;white-space:nowrap}

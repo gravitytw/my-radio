@@ -139,7 +139,7 @@
   })();
   // === 全自動版本號與更新時間同步器（日後更新只需改這兩行） ===
     // === 全自動版本號與更新時間同步器（日後更新只需改這兩行） ===
-  const APP_VERSION = 'v5.1.2';
+  const APP_VERSION = 'v5.1.3';
   const APP_BUILD_TIME = '2026-12-24';
 
   (function syncAppVersionAndTimeUI() {
