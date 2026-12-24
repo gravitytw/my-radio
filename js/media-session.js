@@ -67,9 +67,33 @@
     if (!('mediaSession' in navigator) || !st) return;
     registerMediaSessionHandlers();
     const token = ++mediaSessionToken;
-    const applyMetadata = async () => {
-      if (token !== mediaSessionToken) return; // a newer station/title superseded this call
-      const cleanIcy = songTitle ? String(songTitle).trim() : '';
+    const cleanIcy = songTitle ? String(songTitle).trim() : '';
+    const abs = (path) => new URL(path, window.location.href).href;
+    const staticArtwork = [
+      { src: abs('./icon-512.png'), sizes: '512x512', type: 'image/png' },
+      { src: abs('./icon-192.png'), sizes: '192x192', type: 'image/png' },
+      { src: abs('./icon-180.png'), sizes: '180x180', type: 'image/png' }
+    ];
+    // Title is the station name so iPhone Dynamic Island / lock screen /
+    // Control Center show which station is playing; the song goes to artist.
+    const applyMetadata = (artwork) => {
+      if (token !== mediaSessionToken) return;
+      try {
+        navigator.mediaSession.metadata = new MediaMetadata({
+          title: st.name,
+          artist: cleanIcy || `📻 ${st.category || '綜合'}頻道 // LIVE`,
+          album: `Roy's Radio${st.category ? ' // ' + st.category : ''}`,
+          artwork
+        });
+      } catch (e) { return; }
+      syncMediaSessionState();
+    };
+    // Apply synchronously with static artwork first: iOS snapshots Now
+    // Playing info when playback starts, and waiting for the generated
+    // station icon can leave the Dynamic Island showing the page title.
+    applyMetadata(staticArtwork);
+    // Then upgrade to the generated station-name artwork when ready.
+    const upgradeArtwork = async () => {
       const artworkKey = st.name + '|' + new Date().getHours();
       let dynamicIconUrl = lastArtworkBlobUrl;
       if (artworkKey !== lastArtworkKey || !dynamicIconUrl) {
@@ -77,25 +101,14 @@
         if (token !== mediaSessionToken) return;
         lastArtworkKey = artworkKey;
       }
-      try {
-        navigator.mediaSession.metadata = new MediaMetadata({
-          title: cleanIcy || st.name,
-          artist: cleanIcy ? st.name : `📻 ${st.category || '綜合'}頻道 // LIVE`,
-          album: `Roy's Radio${st.category ? ' // ' + st.category : ''}`,
-          artwork: [
-            { src: dynamicIconUrl, sizes: '512x512', type: 'image/png' },
-            { src: './icon-512.png', sizes: '512x512', type: 'image/png' },
-            { src: './icon-192.png', sizes: '192x192', type: 'image/png' },
-            { src: './icon-192.png', sizes: '96x96', type: 'image/png' }
-          ]
-        });
-      } catch (e) { return; }
-      syncMediaSessionState();
+      if (dynamicIconUrl) {
+        applyMetadata([{ src: dynamicIconUrl, sizes: '512x512', type: 'image/png' }, ...staticArtwork]);
+      }
     };
-    applyMetadata();
+    upgradeArtwork();
     // iOS sometimes drops metadata set before playback actually starts; re-apply shortly after.
     clearTimeout(mediaSessionRetryTimer);
-    mediaSessionRetryTimer = setTimeout(() => { applyMetadata(); }, 600);
+    mediaSessionRetryTimer = setTimeout(() => { applyMetadata(staticArtwork); upgradeArtwork(); }, 600);
   }
   function generateStationTextIconBlob(stationName) {
     return new Promise((resolve) => {

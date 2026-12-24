@@ -1,4 +1,32 @@
 // UI core: escape, HUD themes, car mode, speech, swipe.
+
+  // Non-blocking toast notifications (replace showToast() popups).
+  function showToast(message, type) {
+    const text = String(message == null ? '' : message);
+    let box = document.getElementById('toastBox');
+    if (!box) {
+      box = document.createElement('div');
+      box.id = 'toastBox';
+      box.className = 'toast-box';
+      box.setAttribute('aria-live', 'polite');
+      document.body.appendChild(box);
+    }
+    const kind = type || (/失敗|錯誤|無法|異常|❌/.test(text) ? 'err'
+      : (/⚠️|請|已被|格式/.test(text) ? 'warn'
+      : (/成功|完成|✅|🎉/.test(text) ? 'ok' : '')));
+    const el = document.createElement('div');
+    el.className = 'toast' + (kind ? ' toast-' + kind : '');
+    if (kind === 'err') el.setAttribute('role', 'alert');
+    el.textContent = text;
+    el.title = '點擊關閉';
+    el.addEventListener('click', () => el.remove());
+    box.appendChild(el);
+    while (box.children.length > 3) box.firstChild.remove();
+    requestAnimationFrame(() => el.classList.add('show'));
+    const ms = Math.min(8000, Math.max(3200, text.length * 90));
+    setTimeout(() => { el.classList.remove('show'); setTimeout(() => el.remove(), 300); }, ms);
+  }
+
   function escapeHTML(str) {
     if (str === null || str === undefined) return '';
     return String(str)

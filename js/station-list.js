@@ -1,8 +1,8 @@
 // Filters, search, dropdown/list rendering, favorites, history.
   function setFilter(filter, btnEl) {
     currentFilter = filter;
-    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
-    if (btnEl) btnEl.classList.add('active');
+    document.querySelectorAll('.tab-btn').forEach(b => { b.classList.remove('active'); b.setAttribute('aria-pressed', 'false'); });
+    if (btnEl) { btnEl.classList.add('active'); btnEl.setAttribute('aria-pressed', 'true'); }
 
     const selectBox = document.getElementById('selectModeBox');
     const listBox = document.getElementById('listViewBox');
@@ -47,7 +47,7 @@
       const opt = document.createElement('option');
       opt.value = idx;
       const isHls = st.isHls || st.url.toLowerCase().includes('.m3u8');
-      opt.textContent = `${isFav ? '⭐ ' : ''}[${st.category || '綜合'}] ${st.name} ${isHls ? '[HLS]' : ''}`;
+      opt.textContent = `${stationHealthMap[st.url] === 'fail' ? '🔴 ' : ''}${isFav ? '⭐ ' : ''}[${st.category || '綜合'}] ${st.name} ${isHls ? '[HLS]' : ''}`;
       if (idx === currentStationIndex) opt.selected = true;
       sel.appendChild(opt);
       visibleList.push({ st, idx, isFav });
@@ -56,7 +56,7 @@
        if (quickGrid) {
       const sorted = [...visibleList].sort((a, b) => (b.isFav ? 1 : 0) - (a.isFav ? 1 : 0)).slice(0, 12);
       quickGrid.innerHTML = sorted.map(item => `
-        <div class="quick-chip ${item.idx === currentStationIndex ? 'active' : ''}"
+        <button type="button" class="quick-chip ${item.idx === currentStationIndex ? 'active' : ''}"
              data-idx="${item.idx}"
              draggable="true"
              ondragstart="onChipDragStart(event, ${item.idx})"
@@ -67,8 +67,8 @@
              ontouchstart="onChipTouchStart(event, ${item.idx})"
              onclick="handleChipClick(event, ${item.idx})"
              title="${escapeHTML(item.st.name)}（長按可拖曳排序）">
-          ${item.isFav ? '⭐' : '📻'} ${escapeHTML(item.st.name)}
-        </div>
+          ${stationHealthMap[item.st.url] === 'fail' ? '🔴' : (item.isFav ? '⭐' : '📻')} ${escapeHTML(item.st.name)}
+        </button>
       `).join('');
     }
 
@@ -213,11 +213,11 @@ function onChipTouchStart(e, idx) {
 
   async function importPreset(idx) {
     const p = PRESET_STATIONS[idx];
-    if (stations.some(s => s.url === p.url)) return alert('此電臺已在清單中！');
+    if (stations.some(s => s.url === p.url)) return showToast('此電臺已在清單中！');
     stations.push({ ...p });
     await saveData();
     renderAllLists();
-    alert(`已匯入：${p.name}`);
+    showToast(`已匯入：${p.name}`);
   }
 
   async function importAllPresets() {
@@ -227,7 +227,7 @@ function onChipTouchStart(e, idx) {
     });
     await saveData();
     renderAllLists();
-    alert(`已成功匯入 ${added} 個新電臺！`);
+    showToast(`已成功匯入 ${added} 個新電臺！`);
   }
 
   async function toggleCurrentFav() {
@@ -264,6 +264,6 @@ function onChipTouchStart(e, idx) {
     const target = isEncoded ? decodeURIComponent(url) : url;
     const idx = stations.findIndex(s => s.url === target);
     if (idx >= 0) startStream(idx);
-    else alert('此電臺已不在清單中');
+    else showToast('此電臺已不在清單中');
   }
 

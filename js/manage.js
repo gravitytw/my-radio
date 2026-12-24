@@ -1,7 +1,7 @@
 // Keyboard shortcuts, quick grid, station management, import/export, recording DB, cloud force sync.
   document.addEventListener('keydown', (e) => {
     if (['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement.tagName)) return;
-    if (document.getElementById('authModal').classList.contains('show')) return;
+    if (document.getElementById('authModal').classList.contains('show')) { if (e.code === 'Escape') closeAuthModal(); return; }
     switch (e.code) {
       case 'Space': e.preventDefault(); togglePlay(); break;
       case 'ArrowLeft': prevStation(); break;
@@ -39,7 +39,10 @@
     const content = document.getElementById('adminPanelContent');
     const arrow = document.getElementById('adminArrow');
     content.classList.toggle('open');
-    arrow.textContent = content.classList.contains('open') ? '▲ 收合' : '▼ 展開';
+    const isOpen = content.classList.contains('open');
+    arrow.textContent = isOpen ? '▲ 收合' : '▼ 展開';
+    const header = document.querySelector('.collapsible-header');
+    if (header) header.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
   }
 
   let isManageGrouped = localStorage.getItem('roy_manage_grouped') === '1';
@@ -222,7 +225,7 @@ function onTouchDragStart(e, idx) {
   }
 
   async function checkAllStationsHealth() {
-    if (!stations.length) return alert('目前清單沒有任何電臺！');
+    if (!stations.length) return showToast('目前清單沒有任何電臺！');
     const btn = document.getElementById('healthCheckBtn');
     if (btn.disabled) return;
     btn.disabled = true;
@@ -232,36 +235,48 @@ function onTouchDragStart(e, idx) {
     stations.forEach(st => { stationHealthMap[st.url] = 'checking'; });
     renderAllLists();
 
-    const testOne = async (url) => {
+    // Headers are enough to judge liveness: cancel the body immediately so
+    // checking a live stream does not download audio in the background.
+    const probe = async (target, timeoutMs) => {
       const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 6000);
+      const timer = setTimeout(() => controller.abort(), timeoutMs);
       try {
-        const res = await fetch(url, { signal: controller.signal, redirect: 'follow' });
-        clearTimeout(timer);
-        if (res.ok) return 'ok';
-      } catch (e) {}
-
-      const controller2 = new AbortController();
-      const timer2 = setTimeout(() => controller2.abort(), 7000);
-      try {
-        const res2 = await fetch(CORS_PROXY + encodeURIComponent(url), { signal: controller2.signal, redirect: 'follow' });
-        clearTimeout(timer2);
-        return res2.ok ? 'ok' : 'fail';
+        const res = await fetch(target, { signal: controller.signal, redirect: 'follow' });
+        if (res.body) res.body.cancel().catch(() => {});
+        return res.ok;
       } catch (e) {
-        clearTimeout(timer2);
-        return 'fail';
+        return false;
+      } finally {
+        clearTimeout(timer);
       }
     };
+    const testOne = async (url) => {
+      if (await probe(url, 6000)) return 'ok';
+      return (await probe(CORS_PROXY + encodeURIComponent(url), 7000)) ? 'ok' : 'fail';
+    };
 
-    for (const st of stations) {
-      stationHealthMap[st.url] = await testOne(st.url);
-      renderAllLists();
-    }
+    // Limited parallelism: much faster than one-by-one without hammering.
+    const queue = [...stations];
+    const workers = Array.from({ length: Math.min(4, queue.length) }, async () => {
+      while (queue.length) {
+        const st = queue.shift();
+        stationHealthMap[st.url] = await testOne(st.url);
+        renderAllLists();
+      }
+    });
+    await Promise.all(workers);
+
+    // Persist results so 🔴 markers survive reloads (see stations.js).
+    try {
+      const saved = {};
+      stations.forEach(st => { saved[st.url] = { status: stationHealthMap[st.url], at: Date.now() }; });
+      localStorage.setItem('roy_station_health', JSON.stringify(saved));
+    } catch (e) {}
 
     btn.disabled = false;
     btn.textContent = '🩺 檢測失效電臺';
-    const failCount = Object.values(stationHealthMap).filter(v => v === 'fail').length;
-    alert(`🩺 全清單檢測完成！共 ${stations.length} 個電臺，其中 ${failCount} 個疑似連線異常（已標記 🔴）。`);
+    const failCount = stations.filter(st => stationHealthMap[st.url] === 'fail').length;
+    showToast(`🩺 全清單檢測完成！共 ${stations.length} 個電臺，其中 ${failCount} 個疑似連線異常（已標記 🔴）。`);
   }
 
   async function saveStation() {
@@ -269,7 +284,7 @@ function onTouchDragStart(e, idx) {
     const url = document.getElementById('stationUrl').value.trim();
     const category = document.getElementById('stationCategory').value;
     const editIdx = parseInt(document.getElementById('editIndex').value, 10);
-    if (!name || !url) return alert('請填寫電臺名稱與串流網址！');
+    if (!name || !url) return showToast('請填寫電臺名稱與串流網址！');
 
     const item = { name, url, category, isHls: url.toLowerCase().includes('.m3u8') };
     if (editIdx >= 0) stations[editIdx] = item;
@@ -311,7 +326,7 @@ function onTouchDragStart(e, idx) {
     renderAllLists();
   }
   async function mergeDuplicateStations() {
-    if (stations.length <= 1) return alert('目前清單電臺數量不足，無需合併。');
+    if (stations.length <= 1) return showToast('目前清單電臺數量不足，無需合併。');
 
     const seenUrls = new Set();
     const seenNames = new Set();
@@ -345,7 +360,7 @@ function onTouchDragStart(e, idx) {
     });
 
     if (removedCount === 0) {
-      return alert('✨ 太棒了！檢查完畢，目前清單中沒有發現任何重複的電臺。');
+      return showToast('✨ 太棒了！檢查完畢，目前清單中沒有發現任何重複的電臺。');
     }
 
     if (!confirm(`🔍 共偵測到 ${removedCount} 個重複電臺（相同網址或相同名稱），確定要自動合併清理嗎？`)) {
@@ -363,7 +378,7 @@ function onTouchDragStart(e, idx) {
     await saveData();
     renderAllLists();
     updateFavButton();
-    alert(`✅ 合併完成！已成功清理 ${removedCount} 個重複電臺，目前共有 ${stations.length} 個電臺。`);
+    showToast(`✅ 合併完成！已成功清理 ${removedCount} 個重複電臺，目前共有 ${stations.length} 個電臺。`);
   }
 
   function exportStationsJSON() {
@@ -410,9 +425,9 @@ function onTouchDragStart(e, idx) {
         });
         await saveData();
         renderAllLists();
-        alert(`📥 匯入完成！共新增 ${added} 個不重複電臺。`);
+        showToast(`📥 匯入完成！共新增 ${added} 個不重複電臺。`);
       } catch (err) {
-        alert('檔案格式解析失敗：' + err.message);
+        showToast('檔案格式解析失敗：' + err.message);
       }
       event.target.value = '';
     };
@@ -519,7 +534,7 @@ function onTouchDragStart(e, idx) {
     _origDeleteRecording(idx);
   };
   async function forceUploadCloud() {
-    if (!currentUser || !db) return alert('請先登入雲端帳號再使用手動同步功能！');
+    if (!currentUser || !db) return showToast('請先登入雲端帳號再使用手動同步功能！');
     if (!confirm(`⬆️ 確定要將目前本機的 ${stations.length} 個電臺與收藏紀錄「強制覆蓋上傳」至雲端嗎？`)) return;
     try {
       clearTimeout(saveDebounceTimer);
@@ -529,18 +544,18 @@ function onTouchDragStart(e, idx) {
         playHistory,
         updatedAt: firebase.firestore.FieldValue.serverTimestamp()
       }, { merge: true });
-      alert('✅ 已成功將最新清單強制備份上傳至雲端！');
+      showToast('✅ 已成功將最新清單強制備份上傳至雲端！');
     } catch (err) {
-      alert('❌ 雲端上傳失敗：' + err.message);
+      showToast('❌ 雲端上傳失敗：' + err.message);
     }
   }
 
   async function forceDownloadCloud() {
-    if (!currentUser || !db) return alert('請先登入雲端帳號再使用雲端還原功能！');
+    if (!currentUser || !db) return showToast('請先登入雲端帳號再使用雲端還原功能！');
     if (!confirm('⬇️ 確定要從雲端下載資料並「強制覆蓋」目前本機的電臺清單嗎？')) return;
     try {
       const docSnap = await db.collection('users').doc(currentUser.uid).get();
-      if (!docSnap.exists) return alert('⚠️ 雲端目前尚無任何備份資料！');
+      if (!docSnap.exists) return showToast('⚠️ 雲端目前尚無任何備份資料！');
       const data = docSnap.data();
       stations = (data.stations && data.stations.length) ? data.stations : [...PRESET_STATIONS];
       favorites = data.favorites || [];
@@ -550,9 +565,9 @@ function onTouchDragStart(e, idx) {
       localStorage.setItem('roy_history', JSON.stringify(playHistory));
       renderAllLists();
       updateFavButton();
-      alert(`✅ 已成功從雲端還原 ${stations.length} 個電臺與收藏紀錄！`);
+      showToast(`✅ 已成功從雲端還原 ${stations.length} 個電臺與收藏紀錄！`);
     } catch (err) {
-      alert('❌ 從雲端還原失敗：' + err.message);
+      showToast('❌ 從雲端還原失敗：' + err.message);
     }
   }
   saveStation = async function() {
@@ -561,7 +576,7 @@ function onTouchDragStart(e, idx) {
     const category = document.getElementById('stationCategory').value;
     const note = (document.getElementById('stationNote')?.value || '').trim();
     const editIdx = parseInt(document.getElementById('editIndex').value, 10);
-    if (!name || !url) return alert('請填寫電臺名稱與串流網址！');
+    if (!name || !url) return showToast('請填寫電臺名稱與串流網址！');
 
     const item = { name, url, category, note, isHls: url.toLowerCase().includes('.m3u8') };
     if (editIdx >= 0) stations[editIdx] = item;

@@ -8,6 +8,12 @@
   "theme_color": "#070b14",
   "icons": [
     {
+      "src": "./icon-180.png",
+      "sizes": "180x180",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
       "src": "./icon-192.png",
       "sizes": "192x192",
       "type": "image/png",
@@ -19,5 +25,8 @@
       "type": "image/png",
       "purpose": "any maskable"
     }
-  ]
+  ],
+  "id": "./index.html",
+  "lang": "zh-Hant",
+  "description": "Roy's Radio 網路廣播播放器：即時收聽台灣電臺，支援收藏、EQ、錄音與車用模式。"
 }

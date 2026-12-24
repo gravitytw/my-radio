@@ -24,6 +24,9 @@
         auth = firebase.auth();
         db = firebase.firestore();
         auth.onAuthStateChanged(async (user) => {
+          // Remember cloud users so loader.js restores their session on the
+          // next visit; local-only users never download Firebase.
+          try { localStorage.setItem('roy_cloud_user', user ? '1' : '0'); } catch (e) {}
           if (user) {
             currentUser = user;
             closeAuthModal();

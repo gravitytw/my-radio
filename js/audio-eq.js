@@ -164,9 +164,26 @@
     const peakHeights = new Float32Array(barCount);
     const smoothHeights = new Float32Array(barCount);
 
+    // Match the canvas backing store to its displayed size (sharper, and no
+    // wasted pixels on small screens).
+    function fitCanvas() {
+      const w = canvas.clientWidth || 800;
+      if (canvas.width !== w) canvas.width = w;
+      canvas.height = document.body.classList.contains('car-mode') ? 80 : 54;
+    }
+    fitCanvas();
+    window.addEventListener('resize', fitCanvas);
+
+    const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     function drawSpectrum() {
-      requestAnimationFrame(drawSpectrum);
-      if (document.hidden) return;
+      // Save battery: no animation frames while paused or in the background,
+      // just poll occasionally so playback resumes the animation.
+      if (document.hidden || !activeAudio || activeAudio.paused) {
+        setTimeout(drawSpectrum, 500);
+        return;
+      }
+      if (reduceMotion) setTimeout(drawSpectrum, 250);
+      else requestAnimationFrame(drawSpectrum);
       ctx.clearRect(0, 0, canvas.width, canvas.height);
 
       const activeTheme = HUD_THEMES.at(currentThemeIdx) || HUD_THEMES.at(0);

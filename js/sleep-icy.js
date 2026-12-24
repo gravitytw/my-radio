@@ -6,6 +6,10 @@
   // the console with ERR_FAILED. Skip them up front; playback is unaffected.
   // (Reading their titles would require a server-side proxy.)
   const ICY_BLOCKED_HOSTS = new Set(['stream.rcs.revma.com']);
+  // Optional: deploy tools/icy-proxy-worker.js (Cloudflare Workers) and paste
+  // its URL here, e.g. 'https://icy-proxy.<you>.workers.dev'. Blocked hosts
+  // then read track titles through the proxy instead of showing no title.
+  const ICY_PROXY_URL = '';
   // Hosts that failed once this session: remember and stop retrying them.
   const icyFailedHosts = new Set();
   let icyAbortController = null;
@@ -43,7 +47,7 @@
       if (input === null) { sel.value = '0'; badge.textContent = ''; return; }
       mins = parseInt(input.trim(), 10);
       if (isNaN(mins) || mins < 1 || mins > 480) {
-        alert('請輸入 1 到 480 之間的有效整數分鐘數！');
+        showToast('請輸入 1 到 480 之間的有效整數分鐘數！');
         sel.value = '0'; badge.textContent = ''; return;
       }
     } else {
@@ -108,7 +112,7 @@
       return;
     }
 
-    if (icyIsBlocked(st.url)) {
+    if (icyIsBlocked(st.url) && !ICY_PROXY_URL) {
       icyEl.textContent = `🎵 串流播放中（此電臺未開放跨網域曲目讀取）`;
       return;
     }
@@ -120,7 +124,10 @@
   }
 
   async function fetchIcyMetadata(url) {
-    if (icyIsBlocked(url)) return;
+    if (icyIsBlocked(url)) {
+      if (ICY_PROXY_URL) return fetchIcyViaProxy(url);
+      return;
+    }
     const icyEl = document.getElementById('icyMetadata');
     const controller = new AbortController();
     icyAbortController = controller;
@@ -168,6 +175,36 @@
       icyFailedHosts.add(icyHostOf(url));
       if (icyTimer) { clearInterval(icyTimer); icyTimer = null; }
       icyEl.textContent = `🎵 串流播放中（此電臺未開放跨網域曲目讀取）`;
+    } finally {
+      clearTimeout(timeoutId);
+      if (icyAbortController === controller) icyAbortController = null;
+    }
+  }
+
+  // Read the track title through the optional ICY proxy (JSON {title, genre}).
+  async function fetchIcyViaProxy(url) {
+    const icyEl = document.getElementById('icyMetadata');
+    const controller = new AbortController();
+    icyAbortController = controller;
+    const timeoutId = setTimeout(() => controller.abort(), 8000);
+    try {
+      const res = await fetch(ICY_PROXY_URL.replace(/\/$/, '') + '/icy?url=' + encodeURIComponent(url), { signal: controller.signal });
+      if (url !== icyPollingUrl) return;
+      if (!res.ok) throw new Error('proxy ' + res.status);
+      const data = await res.json();
+      if (url !== icyPollingUrl) return;
+      if (data && data.title) {
+        icyEl.textContent = `🎵 正在播放：${data.title}`;
+        if (currentStationIndex >= 0 && stations[currentStationIndex]) {
+          startTitleMarquee(`${stations[currentStationIndex].name} - 🎵 ${data.title}`);
+          setupMediaSession(stations[currentStationIndex], data.title);
+        }
+      } else {
+        icyEl.textContent = `🎵 電臺直播中 (無曲目資訊)`;
+      }
+    } catch (e) {
+      if (url !== icyPollingUrl) return;
+      icyEl.textContent = `🎵 串流播放中（曲目資訊暫時無法取得）`;
     } finally {
       clearTimeout(timeoutId);
       if (icyAbortController === controller) icyAbortController = null;

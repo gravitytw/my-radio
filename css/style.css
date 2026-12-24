@@ -1,4 +1,4 @@
-/* Roy's Radio CYBER HUD v4.6 — extracted from single-file v4.3 */
+/* Roy's Radio CYBER HUD v4.7 — extracted from single-file v4.3 */
     :root {
       --bg-dark: #070b14;
       --panel-bg: rgba(13, 21, 38, 0.88);
@@ -497,3 +497,43 @@
       border-color: var(--accent-green) !important;
     }
 
+
+    /* === v4.7: toast notifications, focus visibility, touch targets === */
+    .toast-box {
+      position: fixed; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom));
+      transform: translateX(-50%); z-index: 100000;
+      display: flex; flex-direction: column; align-items: center; gap: 8px;
+      width: min(92vw, 520px); pointer-events: none;
+    }
+    .toast {
+      pointer-events: auto; cursor: pointer; max-width: 100%;
+      background: rgba(8, 16, 30, 0.96); color: var(--text-main);
+      border: 1px solid var(--border-glow); border-radius: 8px;
+      box-shadow: 0 6px 24px rgba(0,0,0,0.55), 0 0 12px rgba(var(--border-glow-rgb), 0.35);
+      padding: 11px 16px; font-size: 0.92rem; line-height: 1.5; text-align: center;
+      opacity: 0; transform: translateY(8px); transition: opacity 0.25s, transform 0.25s;
+      white-space: pre-wrap; word-break: break-word;
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+    .toast-ok { border-color: var(--accent-green); }
+    .toast-warn { border-color: var(--accent-yellow); }
+    .toast-err { border-color: var(--accent-pink); }
+
+    button:focus-visible, a:focus-visible, .quick-chip:focus-visible,
+    .collapsible-header:focus-visible, .cat-group-header:focus-visible {
+      outline: 2px solid var(--accent-yellow); outline-offset: 2px;
+    }
+    .quick-chip { font-family: inherit; }
+    .btn-mini { min-height: 36px; }
+    @media (max-width: 600px) {
+      button { min-height: 44px; }
+      .btn-mini { min-height: 44px; padding: 6px 10px; }
+      .quick-chip { min-height: 44px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+      }
+    }

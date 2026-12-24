@@ -39,7 +39,7 @@
   async function startRecording() {
     if (activeAudio.paused || currentStationIndex < 0) {
       speakCarFeedback('請先播放電台再錄音');
-      return alert('請先開始播放電臺再進行錄音！');
+      return showToast('請先開始播放電臺再進行錄音！');
     }
 
     const st = stations[currentStationIndex];
@@ -145,7 +145,7 @@
             await new Promise(r => setTimeout(r, 2500));
           }
         } catch (err) {
-          if (err.name !== 'AbortError') alert('警廣切片錄音中斷：' + err.message);
+          if (err.name !== 'AbortError') showToast('警廣切片錄音中斷：' + err.message);
         } finally {
           flushRecordingSegment(st.name, 'audio/aac', 'aac', recPartNumber);
           isDirectStreamRec = false;
@@ -193,7 +193,7 @@
         return;
       } catch (err) {
         isDirectStreamRec = false;
-        return alert('啟動串流錄音失敗：' + err.message);
+        return showToast('啟動串流錄音失敗：' + err.message);
       }
     }
 
@@ -205,7 +205,7 @@
       const stream = (recDestNode && recDestNode.stream)
         ? recDestNode.stream
         : (audio.captureStream ? audio.captureStream() : null);
-      if (!stream) return alert('瀏覽器不支援音訊擷取。');
+      if (!stream) return showToast('瀏覽器不支援音訊擷取。');
 
       const mimeTypes = ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm'];
       let selectedType = mimeTypes.find(t => MediaRecorder.isTypeSupported(t)) || '';
@@ -227,7 +227,7 @@
       mediaRecorder.start(1000);
       setRecUI(true);
     } catch (err) {
-      alert('無法啟動錄音：' + err.message);
+      showToast('無法啟動錄音：' + err.message);
     }
   }
 
@@ -260,7 +260,7 @@
     if (navigator.canShare && navigator.canShare({ files: [file] })) {
       navigator.share({ files: [file], title: rec.name }).catch(() => {});
     } else {
-      alert('此瀏覽器不支援直接分享，請點擊「⬇ 下載」按鈕儲存檔案。');
+      showToast('此瀏覽器不支援直接分享，請點擊「⬇ 下載」按鈕儲存檔案。');
     }
   }
 

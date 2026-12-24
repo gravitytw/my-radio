@@ -21,6 +21,14 @@
   let currentStationIndex = -1;
   let hls = null;
   let stationHealthMap = {};
+  // Restore last health-check results (kept for 7 days) so 🔴 markers persist.
+  try {
+    const savedHealth = JSON.parse(localStorage.getItem('roy_station_health') || '{}');
+    const weekAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
+    Object.entries(savedHealth).forEach(([url, v]) => {
+      if (v && v.at > weekAgo && (v.status === 'ok' || v.status === 'fail')) stationHealthMap[url] = v.status;
+    });
+  } catch (e) {}
 
 
   let mediaRecorder = null;
@@ -65,7 +73,7 @@
 
   let icyTimer = null;
   let titleMarqueeTimer = null;
-  const DEFAULT_PAGE_TITLE = "Roy's 雲端網路廣播播放器 // CYBER HUD v4.6";
+  const DEFAULT_PAGE_TITLE = "Roy's 雲端網路廣播播放器 // CYBER HUD v4.7";
 
   const audio = document.getElementById('audioPlayer');
   const nativeAudio = document.getElementById('nativeAudioPlayer');

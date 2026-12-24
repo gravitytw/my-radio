@@ -1,5 +1,5 @@
 // Auth modal, login/register, cloud load/save.
-  function openAuthModal() { document.getElementById('authModal').classList.add('show'); }
+  function openAuthModal() { document.getElementById('authModal').classList.add('show'); if (typeof ensureFirebase === 'function') ensureFirebase(); }
   function closeAuthModal() { document.getElementById('authModal').classList.remove('show'); }
   function switchAuthView(boxId) {
     ['loginBox', 'registerBox', 'resetBox'].forEach(id => document.getElementById(id).classList.add('hidden'));
@@ -44,10 +44,10 @@
   }
 
   async function login() {
-    if (!initFirebaseSafe()) return alert('雲端系統載入中，請稍候 2 秒再試！');
+    if (!initFirebaseSafe() && !(await ensureFirebase())) return showToast('雲端系統載入失敗，請檢查網路後再試！');
     const rawAccount = document.getElementById('loginAccount').value.trim();
     const pass = document.getElementById('loginPass').value;
-    if (!rawAccount || !pass) return alert('請輸入專屬 ID 或 Email 與密碼');
+    if (!rawAccount || !pass) return showToast('請輸入專屬 ID 或 Email 與密碼');
     setAuthButtonsLoading(true);
     try {
       let targetEmail = rawAccount.toLowerCase();
@@ -57,40 +57,40 @@
       }
       await auth.signInWithEmailAndPassword(targetEmail, pass);
     } catch (err) {
-      alert('登入失敗：請確認帳號/Email 與密碼是否正確。\n(' + err.message + ')');
+      showToast('登入失敗：請確認帳號/Email 與密碼是否正確。\n(' + err.message + ')');
     } finally {
       setAuthButtonsLoading(false);
     }
   }
 
   async function quickDemoLogin() {
-    if (!initFirebaseSafe()) return alert('雲端系統載入中，請稍候 2 秒再試！');
+    if (!initFirebaseSafe() && !(await ensureFirebase())) return showToast('雲端系統載入失敗，請檢查網路後再試！');
     setAuthButtonsLoading(true);
     try {
       await auth.signInAnonymously();
     } catch (err) {
-      alert('雲端試用啟動失敗：\n' + err.message);
+      showToast('雲端試用啟動失敗：\n' + err.message);
     } finally {
       setAuthButtonsLoading(false);
     }
   }
 
   async function register() {
-    if (!initFirebaseSafe()) return alert('雲端系統載入中，請稍候 2 秒再試！');
+    if (!initFirebaseSafe() && !(await ensureFirebase())) return showToast('雲端系統載入失敗，請檢查網路後再試！');
     const email = document.getElementById('regEmail').value.trim().toLowerCase();
     const customId = document.getElementById('regCustomId').value.trim().toLowerCase();
     const rawNickname = document.getElementById('regNickname').value.trim();
     const pass = document.getElementById('regPass').value;
 
-    if (!email || !email.includes('@')) return alert('請輸入有效的電子郵件 (Email)！');
-    if (!/^[a-z0-9_]{3,20}$/.test(customId)) return alert('專屬 ID 格式錯誤！請輸入 3～20 碼英文字母、數字或底線 (_)。');
-    if (pass.length < 6) return alert('安全密碼至少需 6 碼！');
+    if (!email || !email.includes('@')) return showToast('請輸入有效的電子郵件 (Email)！');
+    if (!/^[a-z0-9_]{3,20}$/.test(customId)) return showToast('專屬 ID 格式錯誤！請輸入 3～20 碼英文字母、數字或底線 (_)。');
+    if (pass.length < 6) return showToast('安全密碼至少需 6 碼！');
 
     const nickname = rawNickname || customId;
     setAuthButtonsLoading(true);
     try {
       const idRef = db.collection('user_ids').doc(customId);
-      if ((await idRef.get()).exists) return alert(`⚠️ 專屬 ID「${customId}」已被註冊，請更換！`);
+      if ((await idRef.get()).exists) return showToast(`⚠️ 專屬 ID「${customId}」已被註冊，請更換！`);
 
       const userCred = await auth.createUserWithEmailAndPassword(email, pass);
       const uid = userCred.user.uid;
@@ -105,25 +105,25 @@
       }, { merge: true });
 
       updateHeaderNicknameUI();
-      alert(`🎉 註冊成功！已綁定 Email 與專屬 ID「${customId}」。`);
+      showToast(`🎉 註冊成功！已綁定 Email 與專屬 ID「${customId}」。`);
     } catch (err) {
-      alert('註冊失敗：' + err.message);
+      showToast('註冊失敗：' + err.message);
     } finally {
       setAuthButtonsLoading(false);
     }
   }
 
   async function resetPassword() {
-    if (!initFirebaseSafe()) return alert('雲端系統載入中，請稍候 2 秒再試！');
+    if (!initFirebaseSafe() && !(await ensureFirebase())) return showToast('雲端系統載入失敗，請檢查網路後再試！');
     const rawAccount = document.getElementById('resetEmail').value.trim();
-    if (!rawAccount || !rawAccount.includes('@')) return alert('請輸入完整的電子郵件 (Email)！');
+    if (!rawAccount || !rawAccount.includes('@')) return showToast('請輸入完整的電子郵件 (Email)！');
     setAuthButtonsLoading(true);
     try {
       await auth.sendPasswordResetEmail(rawAccount);
-      alert('密碼重設信已寄出至您的信箱！');
+      showToast('密碼重設信已寄出至您的信箱！');
       switchAuthView('loginBox');
     } catch (err) {
-      alert('寄送重設信失敗：' + err.message);
+      showToast('寄送重設信失敗：' + err.message);
     } finally {
       setAuthButtonsLoading(false);
     }
@@ -136,40 +136,40 @@
   }
 
   async function updateNickname() {
-    if (!currentUser || currentUser.isAnonymous) return alert('訪客帳號無法修改個人資料，請先註冊正式帳號！');
+    if (!currentUser || currentUser.isAnonymous) return showToast('訪客帳號無法修改個人資料，請先註冊正式帳號！');
     const newNick = document.getElementById('profileNicknameInput').value.trim();
-    if (!newNick) return alert('請輸入要設定的暱稱！');
+    if (!newNick) return showToast('請輸入要設定的暱稱！');
     try {
       await db.collection('users').doc(currentUser.uid).set({ nickname: newNick, updatedAt: firebase.firestore.FieldValue.serverTimestamp() }, { merge: true });
       userProfile.nickname = newNick;
       updateHeaderNicknameUI();
-      alert(`✅ 顯示暱稱已更新為「${newNick}」！`);
-    } catch (err) { alert('更新暱稱失敗：' + err.message); }
+      showToast(`✅ 顯示暱稱已更新為「${newNick}」！`);
+    } catch (err) { showToast('更新暱稱失敗：' + err.message); }
   }
 
   async function updateCustomId() {
-    if (!currentUser || currentUser.isAnonymous) return alert('訪客帳號無法設定專屬 ID！');
+    if (!currentUser || currentUser.isAnonymous) return showToast('訪客帳號無法設定專屬 ID！');
     const newId = document.getElementById('profileCustomIdInput').value.trim().toLowerCase();
-    if (!/^[a-z0-9_]{3,20}$/.test(newId)) return alert('專屬 ID 格式錯誤！請輸入 3～20 碼英文字母、數字或底線。');
-    if (newId === userProfile.customId) return alert('新 ID 與目前相同。');
+    if (!/^[a-z0-9_]{3,20}$/.test(newId)) return showToast('專屬 ID 格式錯誤！請輸入 3～20 碼英文字母、數字或底線。');
+    if (newId === userProfile.customId) return showToast('新 ID 與目前相同。');
     try {
       const newIdRef = db.collection('user_ids').doc(newId);
       const idSnap = await newIdRef.get();
-      if (idSnap.exists && idSnap.data().uid !== currentUser.uid) return alert('⚠️ 此專屬 ID 已被使用！');
+      if (idSnap.exists && idSnap.data().uid !== currentUser.uid) return showToast('⚠️ 此專屬 ID 已被使用！');
       await newIdRef.set({ uid: currentUser.uid, email: currentUser.email, updatedAt: firebase.firestore.FieldValue.serverTimestamp() });
       if (userProfile.customId) await db.collection('user_ids').doc(userProfile.customId).delete().catch(() => {});
       await db.collection('users').doc(currentUser.uid).set({ customId: newId, updatedAt: firebase.firestore.FieldValue.serverTimestamp() }, { merge: true });
       userProfile.customId = newId;
       updateHeaderNicknameUI();
-      alert(`🎉 專屬 ID 已更新為「${newId}」！`);
-    } catch (err) { alert('更新專屬 ID 失敗：' + err.message); }
+      showToast(`🎉 專屬 ID 已更新為「${newId}」！`);
+    } catch (err) { showToast('更新專屬 ID 失敗：' + err.message); }
   }
 
   async function updateAccountEmail() {
-    if (!currentUser || currentUser.isAnonymous) return alert('訪客帳號無法修改 Email！');
+    if (!currentUser || currentUser.isAnonymous) return showToast('訪客帳號無法修改 Email！');
     const currentPass = document.getElementById('currentVerifyPass').value;
     const newEmail = document.getElementById('profileEmailInput').value.trim().toLowerCase();
-    if (!newEmail || !newEmail.includes('@')) return alert('請輸入有效的電子郵件格式！');
+    if (!newEmail || !newEmail.includes('@')) return showToast('請輸入有效的電子郵件格式！');
     try {
       await reauthenticateUser(currentPass);
       await currentUser.updateEmail(newEmail);
@@ -177,22 +177,22 @@
       if (userProfile.customId) await db.collection('user_ids').doc(userProfile.customId).set({ uid: currentUser.uid, email: newEmail, updatedAt: firebase.firestore.FieldValue.serverTimestamp() }, { merge: true });
       userProfile.email = newEmail;
       document.getElementById('currentVerifyPass').value = '';
-      alert(`✅ 電子郵件已更新為「${newEmail}」！`);
-    } catch (err) { alert('更新 Email 失敗：\n' + err.message); }
+      showToast(`✅ 電子郵件已更新為「${newEmail}」！`);
+    } catch (err) { showToast('更新 Email 失敗：\n' + err.message); }
   }
 
   async function updatePassword() {
-    if (!currentUser || currentUser.isAnonymous) return alert('訪客帳號無法修改密碼！');
+    if (!currentUser || currentUser.isAnonymous) return showToast('訪客帳號無法修改密碼！');
     const currentPass = document.getElementById('currentVerifyPass').value;
     const newPass = document.getElementById('newAccountPass').value;
-    if (newPass.length < 6) return alert('新密碼至少需 6 碼！');
+    if (newPass.length < 6) return showToast('新密碼至少需 6 碼！');
     try {
       await reauthenticateUser(currentPass);
       await currentUser.updatePassword(newPass);
       document.getElementById('currentVerifyPass').value = '';
       document.getElementById('newAccountPass').value = '';
-      alert('✅ 密碼已成功更新！');
-    } catch (err) { alert('更新密碼失敗：\n' + err.message); }
+      showToast('✅ 密碼已成功更新！');
+    } catch (err) { showToast('更新密碼失敗：\n' + err.message); }
   }
 
   function logout() { if (auth) auth.signOut(); }

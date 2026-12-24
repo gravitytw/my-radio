@@ -28,6 +28,15 @@
     });
   }
 
+  // Direct playback failed: lazily load HLS.js and retry through it once.
+  function tryHlsFallback(idx, generation) {
+    ensureHls().then(ok => {
+      if (generation !== streamGeneration || isUserPaused) return;
+      if (ok && typeof Hls !== 'undefined' && Hls.isSupported()) startStream(idx, true, true);
+      else handleStreamError('串流失敗');
+    });
+  }
+
   function startStream(idx, forceHls = false, isRetry = false) {
     if (!stations[idx]) return;
     cancelReconnect();
@@ -86,7 +95,7 @@
         }).catch(err => {
           if (generation !== streamGeneration || isUserPaused) return;
           if (err && (err.name === 'AbortError' || err.name === 'NotAllowedError')) { handlePlayPromise(Promise.reject(err), generation); return; }
-          if (!useHls && typeof Hls !== 'undefined' && Hls.isSupported()) startStream(idx, true);
+          if (!useHls) tryHlsFallback(idx, generation);
           else handleStreamError('iOS 串流失敗');
         });
       }
@@ -96,6 +105,20 @@
 
     activeAudio = audio;
     initVisualizer();
+
+    // HLS.js is loaded on demand (see loader.js): fetch it the first time an
+    // HLS station is played, then restart this station with it available.
+    if (useHls && typeof Hls === 'undefined' && !audio.canPlayType('application/vnd.apple.mpegurl')) {
+      setStatus('連線中...', 'warn', '⏳ 載入 HLS 播放器...');
+      ensureHls().then(ok => {
+        if (generation !== streamGeneration || isUserPaused) return;
+        if (ok) startStream(idx, true, true);
+        else handleStreamError('HLS 播放器載入失敗');
+      });
+      setupMediaSession(st);
+      startIcyPolling(st, useHls);
+      return;
+    }
 
     if (useHls && typeof Hls !== 'undefined' && Hls.isSupported()) {
       hls = new Hls({
@@ -122,7 +145,7 @@
         p.catch(err => {
           if (generation !== streamGeneration || isUserPaused) return;
           if (err && (err.name === 'AbortError' || err.name === 'NotAllowedError')) { handlePlayPromise(Promise.reject(err), generation); return; }
-          if (!useHls && typeof Hls !== 'undefined' && Hls.isSupported()) startStream(idx, true);
+          if (!useHls) tryHlsFallback(idx, generation);
           else handleStreamError('串流失敗');
         });
       }

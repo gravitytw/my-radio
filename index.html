@@ -2,21 +2,29 @@
 <html lang="zh-Hant">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Roy's Radio" />
   <meta name="theme-color" content="#070b14" />
+  <meta name="description" content="Roy's Radio 網路廣播播放器：即時收聽中廣、警廣、飛碟等台灣電臺，支援收藏、EQ、錄音、睡眠定時與車用大字模式。" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="Roy's Radio 網路廣播播放器" />
+  <meta property="og:description" content="即時收聽台灣網路電臺，支援收藏、EQ、錄音、睡眠定時與車用大字模式。" />
+  <meta property="og:url" content="https://gravitytw.github.io/my-radio/" />
+  <meta property="og:image" content="https://gravitytw.github.io/my-radio/icon-512.png" />
+  <meta name="twitter:card" content="summary" />
+  <link rel="canonical" href="https://gravitytw.github.io/my-radio/" />
   <link rel="manifest" href="./manifest.json" />
-  <link rel="icon" type="image/png" href="./icon-512.png" />
-  <link rel="apple-touch-icon" href="./icon-512.png" />
-  <title>Roy的網路廣播播放器 // CYBER HUD v4.6</title>
-  <script src="./js/loader.js?v=4.6"></script>
-  <link rel="stylesheet" href="./css/style.css?v=4.6" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./icon-180.png" />
+  <title>Roy的網路廣播播放器 // CYBER HUD v4.7</title>
+  <script src="./js/loader.js?v=4.7"></script>
+  <link rel="stylesheet" href="./css/style.css?v=4.7" />
 </head>
 <body>
-<div class="container">
+<div class="container" role="main">
   <div id="pwaUpdateBanner" class="pwa-update-bar hidden">
     <span style="color:var(--accent-yellow);font-weight:bold;">🚀 偵測到播放器新版本已上線！</span>
     <button type="button" class="btn-yellow btn-mini" onclick="applyPwaUpdate()">立即更新重整</button>
@@ -24,11 +32,11 @@
 
   <div class="hud-box top-bar">
     <div>
-      <h1>⚡ Roy's Radio player <small style="font-size:0.55em;color:#00ff9d;">// CYBER HUD v4.6</small></h1>
+      <h1>⚡ Roy's Radio player <small style="font-size:0.55em;color:#00ff9d;">// CYBER HUD v4.7</small></h1>
       <div class="clock" id="clockDisplay">📅 載入時間中...</div>
     </div>
     <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-                <select id="themeSelect" onchange="selectHudTheme(this.value)" style="width:auto;margin:0;padding:4px 8px;font-size:0.82rem;border-color:var(--accent-yellow);color:var(--accent-yellow);font-weight:bold;cursor:pointer;" title="直接選擇介面主題配色">
+                <select id="themeSelect" aria-label="選擇介面主題配色" onchange="selectHudTheme(this.value)" style="width:auto;margin:0;padding:4px 8px;font-size:0.82rem;border-color:var(--accent-yellow);color:var(--accent-yellow);font-weight:bold;cursor:pointer;" title="直接選擇介面主題配色">
         <option value="0">🎨 主題：賽博青藍</option>
         <option value="1">🎨 主題：駭客任務綠</option>
         <option value="2">🎨 主題：霓虹紫羅蘭</option>
@@ -60,28 +68,28 @@
       <div class="status-panel" id="swipeTouchArea" onclick="if(currentStationIndex < 0) toggleQuickGrid(true)" title="手機端可左右滑動切換頻道，待機時點擊可展開選台牆">
         <div>
           <span id="connBadge" class="status-badge">待機中</span>
-          <strong id="nowPlayingTitle">未選擇電臺</strong>
+          <strong id="nowPlayingTitle" aria-live="polite">未選擇電臺</strong>
           <span id="bufferSpinner" style="color:var(--accent-yellow);margin-left:8px;"></span>
           <span id="streamTelemetryTag" class="telemetry-tag">STANDBY // BUF 0.0s</span>
         </div>
-        <div class="icy-marquee" id="icyMetadata">🎵 即時節目資訊 (ICY)：待機中（點擊此處或下方快捷選台牆即可一鍵收聽）</div>
+        <div class="icy-marquee" id="icyMetadata" aria-live="polite">🎵 即時節目資訊 (ICY)：待機中（點擊此處或下方快捷選台牆即可一鍵收聽）</div>
       </div>
 
       <div class="visualizer-wrap">
         <span class="vis-tag" id="visModeTag">HUD SPECTRUM // STANDBY</span>
-        <canvas id="visualizerCanvas" width="800" height="54"></canvas>
+        <canvas id="visualizerCanvas" width="800" height="54" aria-hidden="true"></canvas>
       </div>
 
-      <div class="tabs">
-        <button class="tab-btn active" onclick="setFilter('all', this)">📻 全部清單</button>
-        <button class="tab-btn" onclick="setFilter('fav', this)">⭐ 我的最愛</button>
-        <button class="tab-btn" onclick="setFilter('history', this)">🕒 播放紀錄</button>
-        <button class="tab-btn btn-green" onclick="setFilter('presets', this)">📦 預設電臺庫</button>
+      <div class="tabs" role="group" aria-label="電臺清單檢視">
+        <button type="button" class="tab-btn active" aria-pressed="true" onclick="setFilter('all', this)">📻 全部清單</button>
+        <button type="button" class="tab-btn" aria-pressed="false" onclick="setFilter(\'fav\', this)">⭐ 我的最愛</button>
+        <button type="button" class="tab-btn" aria-pressed="false" onclick="setFilter(\'history\', this)">🕒 播放紀錄</button>
+        <button type="button" class="tab-btn btn-green" aria-pressed="false" onclick="setFilter(\'presets\', this)">📦 預設電臺庫</button>
       </div>
 
       <div class="filter-toolbar">
-        <input type="search" id="searchInput" placeholder="🔍 搜尋電臺名稱或關鍵字..." oninput="applySearchFilter()" />
-        <select id="categoryFilter" onchange="applySearchFilter()">
+        <input type="search" id="searchInput" aria-label="搜尋電臺" placeholder="🔍 搜尋電臺名稱或關鍵字..." oninput="applySearchFilter()" />
+        <select id="categoryFilter" aria-label="電臺分類篩選" onchange="applySearchFilter()">
           <option value="ALL">📂 全部分類</option>
           <option value="綜合">綜合</option>
           <option value="新聞交通">新聞交通</option>
@@ -97,7 +105,7 @@
       </div>
 
       <div id="selectModeBox">
-        <select id="stationSelect" onchange="playSelectedStation()">
+        <select id="stationSelect" aria-label="選擇電臺" onchange="playSelectedStation()">
           <option value="">-- 請選擇電臺 --</option>
         </select>
         <div style="margin-bottom:10px;text-align:right;">
@@ -116,7 +124,7 @@
         <button type="button" id="recordBtn" class="btn-pink" onclick="toggleRecording()" title="即時錄音 (R)">⏺ 開始錄音</button>
         <span id="recTimer" style="color:var(--accent-pink);font-weight:bold;"></span>
 
-        <select id="eqPresetSelect" onchange="applyEqPreset(this.value)" style="width:auto;margin:0;padding:7px 10px;" title="數位三段式等化器音場">
+        <select id="eqPresetSelect" aria-label="等化器音場預設" onchange="applyEqPreset(this.value)" style="width:auto;margin:0;padding:7px 10px;" title="數位三段式等化器音場">
           <option value="flat">🎛️ 音場：原音標準</option>
           <option value="vocal">🎙️ 音場：清晰人聲</option>
           <option value="bass">🔊 音場：重低音增強</option>
@@ -126,7 +134,7 @@
         <button type="button" id="eqToggleBtn" class="btn-mini" onclick="toggleCustomEqPanel()" title="展開/收合自訂 EQ 推桿">🎚️ 微調</button>
         <button type="button" id="compToggleBtn" class="btn-mini active-eq" onclick="toggleLoudnessComp()" title="自動平衡各電臺大小聲落差（解決新聞台太小聲、廣告爆音）">⚖️ 音量平衡：開</button>
 
-        <select id="sleepSelect" onchange="setSleepTimer(this.value)" style="width:auto;margin:0;padding:7px 10px;" title="睡眠定時器">
+        <select id="sleepSelect" aria-label="睡眠定時器" onchange="setSleepTimer(this.value)" style="width:auto;margin:0;padding:7px 10px;" title="睡眠定時器">
           <option value="0">⏲ 睡眠定時：關閉</option>
           <option value="15">⏲ 15 分鐘後停止</option>
           <option value="30">⏲ 30 分鐘後停止</option>
@@ -136,8 +144,8 @@
         <span id="sleepCountdown" style="color:var(--accent-yellow);font-size:0.85rem;font-weight:bold;"></span>
 
         <div class="volume-box">
-          <button type="button" onclick="toggleMute()" id="muteBtn" style="padding:4px 8px;">🔊</button>
-          <input type="range" id="volumeSlider" min="0" max="1" step="0.05" value="0.8" oninput="changeVolume(this.value)" />
+          <button type="button" onclick="toggleMute()" id="muteBtn" aria-label="靜音切換" style="padding:4px 8px;">🔊</button>
+          <input type="range" id="volumeSlider" aria-label="音量" min="0" max="1" step="0.05" value="0.8" oninput="changeVolume(this.value)" />
         </div>
       </div>
 
@@ -148,15 +156,15 @@
         </div>
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;">
           <div>
-            <label class="field-label">低音 Bass (120Hz)：<span id="eqBassVal" style="color:var(--accent-green);font-weight:bold;">0 dB</span></label>
+            <label class="field-label" for="eqBassSlider">低音 Bass (120Hz)：<span id="eqBassVal" style="color:var(--accent-green);font-weight:bold;">0 dB</span></label>
             <input type="range" id="eqBassSlider" min="-12" max="12" step="1" value="0" oninput="onManualEqSlide()" />
           </div>
           <div>
-            <label class="field-label">人聲 Mid (1.2kHz)：<span id="eqMidVal" style="color:var(--accent-green);font-weight:bold;">0 dB</span></label>
+            <label class="field-label" for="eqMidSlider">人聲 Mid (1.2kHz)：<span id="eqMidVal" style="color:var(--accent-green);font-weight:bold;">0 dB</span></label>
             <input type="range" id="eqMidSlider" min="-12" max="12" step="1" value="0" oninput="onManualEqSlide()" />
           </div>
           <div>
-            <label class="field-label">高音 Treble (7.5kHz)：<span id="eqTrebleVal" style="color:var(--accent-green);font-weight:bold;">0 dB</span></label>
+            <label class="field-label" for="eqTrebleSlider">高音 Treble (7.5kHz)：<span id="eqTrebleVal" style="color:var(--accent-green);font-weight:bold;">0 dB</span></label>
             <input type="range" id="eqTrebleSlider" min="-12" max="12" step="1" value="0" oninput="onManualEqSlide()" />
           </div>
         </div>
@@ -174,12 +182,12 @@
         <div id="recordingList"></div>
       </div>
 
-      <div class="shortcut-hint">⌨️ 快捷鍵：<code>Space</code> 播放/暫停 ｜ <code>←/→</code> 上/下一台 ｜ <code>↑/↓</code> 音量 ｜ <code>M</code> 靜音 ｜ <code>R</code> 錄音 ｜ 📱 手機可左右滑動狀態欄切台</div>
+      <div class="shortcut-hint">⌨️ 快捷鍵：<code>Space</code> 播放/暫停 ｜ <code>←/→</code> 上/下一台 ｜ <code>↑/↓</code> 音量 ｜ <code>M</code> 靜音 ｜ <code>R</code> 錄音 ｜ 📱 手機可左右滑動狀態欄切台 ｜ 🍎 iPhone 播放後，動態島與鎖定畫面會顯示目前電臺（加入主畫面效果最佳）</div>
       <audio id="audioPlayer" playsinline webkit-playsinline crossorigin="anonymous"></audio>
       <audio id="nativeAudioPlayer" playsinline webkit-playsinline></audio>
     </div>
     <div class="hud-box">
-      <div class="collapsible-header" onclick="toggleAdminPanel()">
+      <div class="collapsible-header" role="button" tabindex="0" aria-expanded="false" aria-controls="adminPanelContent" onclick="toggleAdminPanel()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();toggleAdminPanel();}">
         <h2 style="margin:0;border:none;">🛠 管理面板（新增串流 / 匯入匯出 / 電臺管理 / 收聽統計 / 個人設定）</h2>
         <span id="adminArrow" style="color:var(--border-glow);font-weight:bold;">▼ 展開</span>
       </div>
@@ -187,16 +195,16 @@
       <div id="adminPanelContent" class="collapsible-content">
         <h3>➕ 新增 / 編輯自訂串流（自動辨識 HLS .m3u8）</h3>
         <input type="hidden" id="editIndex" value="-1" />
-        <input type="text" id="stationName" placeholder="電臺名稱 (例如：警廣全國治安交通網)" />
-        <input type="text" id="stationUrl" placeholder="串流網址 (URL，系統將自動偵測 .m3u8 格式)" />
-        <select id="stationCategory">
+        <input type="text" id="stationName" aria-label="電臺名稱" placeholder="電臺名稱 (例如：警廣全國治安交通網)" />
+        <input type="text" id="stationUrl" aria-label="串流網址" placeholder="串流網址 (URL，系統將自動偵測 .m3u8 格式)" />
+        <select id="stationCategory" aria-label="電臺分類">
           <option value="綜合">分類：綜合</option>
           <option value="新聞交通">分類：新聞交通</option>
           <option value="音樂">分類：音樂</option>
           <option value="警廣">分類：警廣</option>
           <option value="外語">分類：外語</option>
         </select>
-        <input type="text" id="stationNote" placeholder="節目備忘 / 時段註解 (選填，例如：週一至五 18:00 飛碟晚餐)" />
+        <input type="text" id="stationNote" aria-label="節目備忘" placeholder="節目備忘 / 時段註解 (選填，例如：週一至五 18:00 飛碟晚餐)" />
 
         <div class="controls-row">
           <button type="button" onclick="saveStation()">➕ 儲存此電臺</button>
@@ -207,7 +215,7 @@
         <div class="controls-row">
           <button type="button" class="btn-green" onclick="exportStationsJSON()">📤 匯出 JSON 備份</button>
           <button type="button" onclick="document.getElementById('importFileInput').click()">📥 匯入 JSON / M3U 清單</button>
-          <input type="file" id="importFileInput" accept=".json,.m3u,.m3u8" class="hidden" onchange="handleImportFile(event)" />
+          <input type="file" id="importFileInput" aria-label="匯入電臺清單檔案" accept=".json,.m3u,.m3u8" class="hidden" onchange="handleImportFile(event)" />
         </div>
         <h3>☁️ 雲端帳號資料手動同步保險（需登入帳號）</h3>
         <div class="controls-row">
@@ -234,30 +242,30 @@
         <div id="listeningStatsBox" class="stats-grid"></div>
         <h3>👤 個人資料與帳號設定（需登入正式帳號）</h3>
         <div class="profile-card">
-          <label class="field-label">✨ 顯示暱稱（登入後顯示於播放頁右上角）</label>
+          <label class="field-label" for="profileNicknameInput">✨ 顯示暱稱（登入後顯示於播放頁右上角）</label>
           <div class="profile-row">
-            <input type="text" id="profileNicknameInput" placeholder="輸入顯示暱稱" />
+            <input type="text" id="profileNicknameInput" aria-label="顯示暱稱" placeholder="輸入顯示暱稱" />
             <button type="button" class="btn-green" onclick="updateNickname()">💾 更新暱稱</button>
           </div>
 
-          <label class="field-label">🆔 專屬登入 ID（修改後可用新 ID 搭配原密碼登入）</label>
+          <label class="field-label" for="profileCustomIdInput">🆔 專屬登入 ID（修改後可用新 ID 搭配原密碼登入）</label>
           <div class="profile-row">
-            <input type="text" id="profileCustomIdInput" placeholder="輸入專屬 ID (3~20碼英數字或底線)" />
+            <input type="text" id="profileCustomIdInput" aria-label="專屬登入 ID" placeholder="輸入專屬 ID (3~20碼英數字或底線)" />
             <button type="button" onclick="updateCustomId()">🔗 更新專屬 ID</button>
           </div>
 
-          <label class="field-label" style="color:var(--accent-yellow);">🔐 安全性驗證（修改「電子郵件」或「密碼」前請先輸入目前密碼）</label>
-          <input type="password" id="currentVerifyPass" placeholder="請輸入目前使用的密碼以驗證身分" />
+          <label class="field-label" for="currentVerifyPass" style="color:var(--accent-yellow);">🔐 安全性驗證（修改「電子郵件」或「密碼」前請先輸入目前密碼）</label>
+          <input type="password" id="currentVerifyPass" aria-label="目前密碼" placeholder="請輸入目前使用的密碼以驗證身分" />
 
-          <label class="field-label">📧 綁定電子郵件 Email</label>
+          <label class="field-label" for="profileEmailInput">📧 綁定電子郵件 Email</label>
           <div class="profile-row">
-            <input type="email" id="profileEmailInput" placeholder="輸入新的電子郵件 Email" />
+            <input type="email" id="profileEmailInput" aria-label="綁定電子郵件" placeholder="輸入新的電子郵件 Email" />
             <button type="button" onclick="updateAccountEmail()">📧 更新 Email</button>
           </div>
 
-          <label class="field-label">🔑 修改登入密碼（至少 6 碼）</label>
+          <label class="field-label" for="newAccountPass">🔑 修改登入密碼（至少 6 碼）</label>
           <div class="profile-row">
-            <input type="password" id="newAccountPass" placeholder="輸入新安全密碼 (至少6碼)" />
+            <input type="password" id="newAccountPass" aria-label="新密碼" placeholder="輸入新安全密碼 (至少6碼)" />
             <button type="button" class="btn-pink" onclick="updatePassword()">💾 更新密碼</button>
           </div>
         </div>
@@ -270,7 +278,7 @@
   <div>🎙️ 錄音僅供個人離線時間平移使用，請勿公開散布或商用。</div>
 </div>
 
-<div id="authModal" class="custom-modal-backdrop" onclick="if(event.target===this) closeAuthModal()">
+<div id="authModal" class="custom-modal-backdrop" role="dialog" aria-modal="true" aria-label="雲端帳號登入" onclick="if(event.target===this) closeAuthModal()">
   <div class="custom-modal-box">
     <div class="modal-close-bar">
       <span style="color:var(--border-glow);font-weight:bold;">📡 CYBER HUD 雲端帳號系統</span>
@@ -279,8 +287,8 @@
 
     <div id="loginBox">
       <h2>📻 Roy's Radio 登入</h2>
-      <input type="text" id="loginAccount" placeholder="請輸入專屬登入 ID 或 電子郵件 (Email)" />
-      <input type="password" id="loginPass" placeholder="安全密碼" />
+      <input type="text" id="loginAccount" aria-label="專屬登入 ID 或電子郵件" placeholder="請輸入專屬登入 ID 或 電子郵件 (Email)" />
+      <input type="password" id="loginPass" aria-label="密碼" placeholder="安全密碼" />
       <div class="controls-row">
         <button type="button" onclick="login()">驗證並登入</button>
         <button type="button" class="btn-green" onclick="quickDemoLogin()">Firebase 匿名雲端試用</button>
@@ -293,10 +301,10 @@
 
     <div id="registerBox" class="hidden">
       <h2>📝 申請新帳號（Email 與專屬 ID 綁定）</h2>
-      <input type="email" id="regEmail" placeholder="電子郵件 Email（必填，可用於登入與重設密碼）" />
-      <input type="text" id="regCustomId" placeholder="專屬登入 ID（必填，3~20碼英數字或底線）" />
-      <input type="text" id="regNickname" placeholder="顯示暱稱（選填，未填預設為 ID）" />
-      <input type="password" id="regPass" placeholder="設定安全密碼 (至少6碼)" />
+      <input type="email" id="regEmail" aria-label="註冊電子郵件" placeholder="電子郵件 Email（必填，可用於登入與重設密碼）" />
+      <input type="text" id="regCustomId" aria-label="註冊專屬 ID" placeholder="專屬登入 ID（必填，3~20碼英數字或底線）" />
+      <input type="text" id="regNickname" aria-label="註冊顯示暱稱" placeholder="顯示暱稱（選填，未填預設為 ID）" />
+      <input type="password" id="regPass" aria-label="註冊密碼" placeholder="設定安全密碼 (至少6碼)" />
       <div class="controls-row">
         <button type="button" onclick="register()">提交申請並登入</button>
         <button type="button" class="btn-pink" onclick="switchAuthView('loginBox')">返回登入</button>
@@ -305,7 +313,7 @@
 
     <div id="resetBox" class="hidden">
       <h2>🔑 重設安全密碼</h2>
-      <input type="email" id="resetEmail" placeholder="已註冊的電子郵件 (Email)" />
+      <input type="email" id="resetEmail" aria-label="重設密碼的電子郵件" placeholder="已註冊的電子郵件 (Email)" />
       <div class="controls-row">
         <button type="button" onclick="resetPassword()">寄送密碼重設信</button>
         <button type="button" class="btn-pink" onclick="switchAuthView('loginBox')">返回登入</button>
@@ -313,18 +321,18 @@
     </div>
   </div>
 </div>
-  <script src="./js/firebase.js?v=4.6"></script>
-  <script src="./js/app.js?v=4.6"></script>
-  <script src="./js/stations.js?v=4.6"></script>
-  <script src="./js/audio-eq.js?v=4.6"></script>
-  <script src="./js/auth-cloud.js?v=4.6"></script>
-  <script src="./js/station-list.js?v=4.6"></script>
-  <script src="./js/reconnect.js?v=4.6"></script>
-  <script src="./js/media-session.js?v=4.6"></script>
-  <script src="./js/player.js?v=4.6"></script>
-  <script src="./js/sleep-icy.js?v=4.6"></script>
-  <script src="./js/recording.js?v=4.6"></script>
-  <script src="./js/manage.js?v=4.6"></script>
-  <script src="./js/app-init.js?v=4.6"></script>
+  <script src="./js/firebase.js?v=4.7"></script>
+  <script src="./js/app.js?v=4.7"></script>
+  <script src="./js/stations.js?v=4.7"></script>
+  <script src="./js/audio-eq.js?v=4.7"></script>
+  <script src="./js/auth-cloud.js?v=4.7"></script>
+  <script src="./js/station-list.js?v=4.7"></script>
+  <script src="./js/reconnect.js?v=4.7"></script>
+  <script src="./js/media-session.js?v=4.7"></script>
+  <script src="./js/player.js?v=4.7"></script>
+  <script src="./js/sleep-icy.js?v=4.7"></script>
+  <script src="./js/recording.js?v=4.7"></script>
+  <script src="./js/manage.js?v=4.7"></script>
+  <script src="./js/app-init.js?v=4.7"></script>
 </body>
 </html>
