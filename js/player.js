@@ -108,7 +108,11 @@
 
     // HLS.js is loaded on demand (see loader.js): fetch it the first time an
     // HLS station is played, then restart this station with it available.
-    if (useHls && typeof Hls === 'undefined' && !audio.canPlayType('application/vnd.apple.mpegurl')) {
+    // Note: recent Chrome claims native HLS via canPlayType, but its media
+    // stack sends Range requests that some servers (e.g. stream.pbs.gov.tw)
+    // answer with gzipped 206 responses Chrome cannot decode
+    // (ERR_CONTENT_DECODING_FAILED). Always prefer HLS.js off iOS.
+    if (useHls && typeof Hls === 'undefined') {
       setStatus('連線中...', 'warn', '⏳ 載入 HLS 播放器...');
       ensureHls().then(ok => {
         if (generation !== streamGeneration || isUserPaused) return;

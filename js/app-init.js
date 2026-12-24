@@ -132,13 +132,13 @@
   })();
   // === 全自動版本號與更新時間同步器（日後更新只需改這兩行） ===
     // === 全自動版本號與更新時間同步器（日後更新只需改這兩行） ===
-  const APP_VERSION = 'v4.7.2';
+  const APP_VERSION = 'v4.7.3';
   const APP_BUILD_TIME = '2026-12-24';
 
   (function syncAppVersionAndTimeUI() {
     const h1 = document.querySelector('h1');
     if (h1) {
-      h1.innerHTML = h1.innerHTML.replace(/v\d+\.\d+/i, APP_VERSION);
+      h1.innerHTML = h1.innerHTML.replace(/v\d+(\.\d+)+/i, APP_VERSION);
       let buildTag = document.getElementById('appBuildTimeTag');
       if (!buildTag) {
         buildTag = document.createElement('span');
@@ -148,8 +148,8 @@
       }
       buildTag.textContent = `(更新：${APP_BUILD_TIME})`;
     }
-    if (/v\d+\.\d+/i.test(document.title)) {
-      document.title = document.title.replace(/v\d+\.\d+/i, APP_VERSION);
+    if (/v\d+(\.\d+)+/i.test(document.title)) {
+      document.title = document.title.replace(/v\d+(\.\d+)+/i, APP_VERSION);
     }
   })();
 
@@ -162,8 +162,8 @@
         if (!v || !v.version) return;
         const label = 'v' + String(v.version).replace(/^v/i, '');
         const h1 = document.querySelector('h1');
-        if (h1) h1.innerHTML = h1.innerHTML.replace(/v\d+\.\d+/i, label);
-        if (/v\d+\.\d+/i.test(document.title)) document.title = document.title.replace(/v\d+\.\d+/i, label);
+        if (h1) h1.innerHTML = h1.innerHTML.replace(/v\d+(\.\d+)+/i, label);
+        if (/v\d+(\.\d+)+/i.test(document.title)) document.title = document.title.replace(/v\d+(\.\d+)+/i, label);
         const tag = document.getElementById('appBuildTimeTag');
         if (tag && v.buildTime) tag.textContent = `(更新：${v.buildTime})`;
       }).catch(() => {});
