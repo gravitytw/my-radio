@@ -82,7 +82,11 @@ function updateProgramme(st) {
   const manual = programmeManualMap()[st.url];
   const key = programmeKeyFor(st);
   const now = new Date();
-  const p = manual || (key ? currentProgramme(key, now) : null);
+  const auto = key ? currentProgramme(key, now) : null;
+  let p = null;
+  if (manual && manual.program) p = manual;
+  else if (auto) p = Object.assign({}, auto, manual && manual.photo ? { photo: manual.photo } : {});
+  else if (manual && manual.photo) p = { program: '節目資訊待補', host: '', desc: '點右邊「✏️ 填寫」可手動輸入節目、主持人與簡述', photo: manual.photo, start: '', end: '' };
   if (!p) {
     document.getElementById('programmePhoto').classList.add('hidden');
     const av = document.getElementById('programmeAvatar');
@@ -135,11 +139,6 @@ function uploadProgrammePhoto(input) {
       const map = programmeManualMap();
       const cur = map[st.url] || { program: '', host: '', desc: '' };
       cur.photo = canvas.toDataURL('image/jpeg', 0.85);
-      if (!cur.program) {
-        const key = programmeKeyFor(st);
-        const auto = key ? currentProgramme(key, new Date()) : null;
-        if (auto) { cur.program = auto.program; cur.host = auto.host; cur.desc = auto.desc; }
-      }
       map[st.url] = cur;
       try {
         localStorage.setItem('roy_programme_manual', JSON.stringify(map));
