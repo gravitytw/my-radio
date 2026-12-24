@@ -242,7 +242,15 @@ function onTouchDragStart(e, idx) {
       const timer = setTimeout(() => controller.abort(), timeoutMs);
       try {
         const res = await fetch(target, { signal: controller.signal, redirect: 'follow' });
-        if (res.body) res.body.cancel().catch(() => {});
+        // HLS playlists are tiny; read them fully. Cancelling a gzipped
+        // playlist body mid-stream makes Chrome log
+        // ERR_CONTENT_DECODING_FAILED (seen with stream.pbs.gov.tw).
+        const ctype = res.headers.get('content-type') || '';
+        if (/mpegurl/i.test(ctype) || /\.m3u8(\?|$)/i.test(target)) {
+          await res.text().catch(() => {});
+        } else if (res.body) {
+          res.body.cancel().catch(() => {});
+        }
         return res.ok;
       } catch (e) {
         return false;
