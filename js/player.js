@@ -56,6 +56,7 @@
     }
 
     document.getElementById('nowPlayingTitle').textContent = st.name;
+    if (typeof updateProgramme === 'function') { updateProgramme(st); startProgrammeClock(); }
     const qBtn = document.getElementById('toggleQuickGridBtn');
     if (qBtn) qBtn.classList.remove('btn-idle-guide');
     if (!isRetry) speakStationName(st.name);
