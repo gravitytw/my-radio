@@ -27,6 +27,40 @@
     setTimeout(() => { el.classList.remove('show'); setTimeout(() => el.remove(), 300); }, ms);
   }
 
+  // In-page confirm/prompt (HUD style, replaces native dialogs).
+  function showDialog({ message, inputDefault = null, okText = '確定', danger = false }) {
+    return new Promise(resolve => {
+      const overlay = document.createElement('div');
+      overlay.className = 'hud-dialog-overlay';
+      overlay.innerHTML = `
+        <div class="hud-dialog" role="alertdialog" aria-modal="true" aria-label="確認">
+          <div class="hud-dialog-msg"></div>
+          ${inputDefault !== null ? '<input type="number" class="hud-dialog-input" min="1" max="480" inputmode="numeric">' : ''}
+          <div class="hud-dialog-btns">
+            <button type="button" class="hud-dialog-cancel">取消</button>
+            <button type="button" class="hud-dialog-ok${danger ? ' danger' : ''}">${okText}</button>
+          </div>
+        </div>`;
+      overlay.querySelector('.hud-dialog-msg').textContent = message;
+      const input = overlay.querySelector('.hud-dialog-input');
+      if (input) input.value = inputDefault;
+      const done = (val) => { overlay.remove(); document.removeEventListener('keydown', onKey); resolve(val); };
+      const onKey = (e) => {
+        if (e.key === 'Escape') done(input ? null : false);
+        if (e.key === 'Enter' && (!input || document.activeElement === input)) done(input ? input.value : true);
+      };
+      document.addEventListener('keydown', onKey);
+      overlay.addEventListener('click', (e) => { if (e.target === overlay) done(input ? null : false); });
+      overlay.querySelector('.hud-dialog-cancel').addEventListener('click', () => done(input ? null : false));
+      overlay.querySelector('.hud-dialog-ok').addEventListener('click', () => done(input ? input.value : true));
+      document.body.appendChild(overlay);
+      (input || overlay.querySelector('.hud-dialog-ok')).focus();
+      if (input) input.select();
+    });
+  }
+  function showConfirm(message, opts = {}) { return showDialog({ message, ...opts }); }
+  function showPrompt(message, inputDefault) { return showDialog({ message, inputDefault }); }
+
   function escapeHTML(str) {
     if (str === null || str === undefined) return '';
     return String(str)

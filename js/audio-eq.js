@@ -328,8 +328,8 @@
     `;
   }
 
-  function resetListeningStats() {
-    if (!confirm('確定要清空所有累計收聽時間與電臺排行統計嗎？')) return;
+  async function resetListeningStats() {
+    if (!await showConfirm('確定要清空所有累計收聽時間與電臺排行統計嗎？', { danger: true })) return;
     listeningStats = { totalSeconds: 0, stationSeconds: {} };
     localStorage.setItem('roy_listening_stats', JSON.stringify(listeningStats));
     renderListeningStats();

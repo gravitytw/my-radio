@@ -207,12 +207,23 @@ function onChipTouchStart(e, idx) {
       .map((p, i) => ({ ...p, origIdx: i }))
       .filter(p => cat === 'ALL' || (p.category || '綜合') === cat);
 
+    const rbSearchHtml = `
+      <div style="margin-bottom:10px;padding:10px;border:1px dashed rgba(var(--border-glow-rgb),0.5);border-radius:9px;">
+        <div style="font-weight:bold;margin-bottom:8px;">🔎 搜尋全球電臺（Radio Browser）</div>
+        <div style="display:flex;gap:8px;">
+          <input type="search" id="rbSearchInput" aria-label="搜尋電臺名稱" placeholder="輸入電臺名稱，如：中廣、ICRT、Jazz..."
+            style="flex:1;min-width:0;" onkeydown="if(event.key==='Enter')searchRadioBrowser()">
+          <button type="button" class="btn-green" onclick="searchRadioBrowser()">搜尋</button>
+        </div>
+        <div id="rbResults" style="margin-top:8px;"></div>
+      </div>`;
+
     if (filtered.length === 0) {
-      box.innerHTML = '<div style="color:var(--text-dim);padding:10px;">此分類目前無預設電臺，請上方選擇「📂 全部分類」。</div>';
+      box.innerHTML = rbSearchHtml + '<div style="color:var(--text-dim);padding:10px;">此分類目前無預設電臺，請上方選擇「📂 全部分類」。</div>';
       return;
     }
 
-    box.innerHTML = `
+    box.innerHTML = rbSearchHtml + `
       <div style="margin-bottom:8px;text-align:right;">
         <button type="button" class="btn-green" onclick="importAllPresets()">⚡ 一鍵匯入全部預設電臺 (${filtered.length}台)</button>
       </div>
@@ -225,6 +236,59 @@ function onChipTouchStart(e, idx) {
         <button type="button" onclick="importPreset(${p.origIdx})">➕ 匯入</button>
       </div>
     `).join('');
+  }
+
+  // --- Radio Browser search: find stations worldwide and add in one tap ---
+  let rbResults = [];
+  let rbLastKw = '';
+  async function searchRadioBrowser() {
+    const input = document.getElementById('rbSearchInput');
+    const box = document.getElementById('rbResults');
+    const kw = (input?.value || '').trim() || rbLastKw;
+    rbLastKw = kw;
+    if (input && !input.value) input.value = kw;
+    if (!kw) return showToast('請先輸入電臺名稱關鍵字');
+    box.innerHTML = '<div style="color:var(--text-dim);padding:6px;">⏳ 搜尋中...</div>';
+    try {
+      const api = 'https://de1.api.radio-browser.info/json/stations/search'
+        + `?name=${encodeURIComponent(kw)}&limit=30&hidebroken=true&order=votes&reverse=true`;
+      const res = await fetch(api);
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const data = await res.json();
+      // https only: http streams are blocked as mixed content on this page.
+      rbResults = data.filter(r => (r.url_resolved || '').startsWith('https://'));
+      if (rbResults.length === 0) {
+        box.innerHTML = '<div style="color:var(--text-dim);padding:6px;">找不到可播放的電臺，換個關鍵字試試。</div>';
+        return;
+      }
+      box.innerHTML = rbResults.map((r, i) => {
+        const exists = stations.some(s => s.url === r.url_resolved);
+        return `
+        <div class="station-item">
+          <div>
+            <strong>${escapeHTML(r.name)}</strong><span class="cat-tag">${escapeHTML(r.country || '')}</span>
+            <div style="font-size:0.78rem;color:var(--text-dim);">${escapeHTML([r.codec, r.bitrate ? r.bitrate + 'kbps' : '', r.tags].filter(Boolean).join(' · '))}</div>
+          </div>
+          <button type="button" ${exists ? 'disabled' : ''} onclick="addRadioBrowserStation(${i})">${exists ? '已加入' : '➕ 加入'}</button>
+        </div>`;
+      }).join('');
+    } catch (e) {
+      box.innerHTML = '<div style="color:var(--accent-pink);padding:6px;">搜尋失敗，請稍後再試。</div>';
+    }
+  }
+
+  async function addRadioBrowserStation(i) {
+    const r = rbResults[i];
+    if (!r) return;
+    if (stations.some(s => s.url === r.url_resolved)) return showToast('此電臺已在清單中！');
+    const tags = (r.tags || '').toLowerCase();
+    const category = /news|talk|traffic/.test(tags) ? '新聞交通'
+      : /music|jazz|pop|rock|classical/.test(tags) ? '音樂' : '綜合';
+    stations.push({ name: r.name, url: r.url_resolved, category });
+    await saveData();
+    renderAllLists();
+    showToast(`已加入：${r.name}`);
+    searchRadioBrowser(); // refresh 已加入 states
   }
 
   async function importPreset(idx) {

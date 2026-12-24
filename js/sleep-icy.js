@@ -34,7 +34,7 @@
     if (icyAbortController) { icyAbortController.abort(); icyAbortController = null; }
   }
 
-  function setSleepTimer(minutes) {
+  async function setSleepTimer(minutes) {
     clearInterval(sleepTimerId);
     sleepTimerId = null;
     sleepEndTimestamp = 0;
@@ -50,7 +50,7 @@
     let mins = 0;
 
     if (minutes === 'custom') {
-      const input = prompt('⏲ 請輸入睡眠定時分鐘數（1 ～ 480 分鐘）：', '45');
+      const input = await showPrompt('⏲ 請輸入睡眠定時分鐘數（1 ～ 480 分鐘）：', '45');
       if (input === null) { sel.value = '0'; badge.textContent = ''; return; }
       mins = parseInt(input.trim(), 10);
       if (isNaN(mins) || mins < 1 || mins > 480) {

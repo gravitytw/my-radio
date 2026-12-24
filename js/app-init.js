@@ -48,6 +48,13 @@
           const bar = document.getElementById('pwaUpdateBanner');
           if (bar) bar.classList.remove('hidden');
         }
+        // Long-lived sessions (car mode, PWA) also notice new versions:
+        // re-check every 30 min and whenever the page becomes visible.
+        const checkForUpdate = () => { reg.update().catch(() => {}); };
+        setInterval(checkForUpdate, 30 * 60 * 1000);
+        document.addEventListener('visibilitychange', () => {
+          if (!document.hidden) checkForUpdate();
+        });
         reg.addEventListener('updatefound', () => {
           const installing = reg.installing;
           if (!installing) return;
@@ -132,7 +139,7 @@
   })();
   // === 全自動版本號與更新時間同步器（日後更新只需改這兩行） ===
     // === 全自動版本號與更新時間同步器（日後更新只需改這兩行） ===
-  const APP_VERSION = 'v4.9';
+  const APP_VERSION = 'v5.0';
   const APP_BUILD_TIME = '2026-12-24';
 
   (function syncAppVersionAndTimeUI() {

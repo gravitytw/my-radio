@@ -324,7 +324,7 @@ function onTouchDragStart(e, idx) {
   }
 
   async function deleteStation(idx) {
-    if (!confirm(`確定要刪除「${stations[idx].name}」嗎？`)) return;
+    if (!await showConfirm(`確定要刪除「${stations[idx].name}」嗎？`, { danger: true, okText: '刪除' })) return;
     const removedUrl = stations[idx].url;
     stations.splice(idx, 1);
     favorites = favorites.filter(f => f !== removedUrl);
@@ -376,7 +376,7 @@ function onTouchDragStart(e, idx) {
       return showToast('✨ 太棒了！檢查完畢，目前清單中沒有發現任何重複的電臺。');
     }
 
-    if (!confirm(`🔍 共偵測到 ${removedCount} 個重複電臺（相同網址或相同名稱），確定要自動合併清理嗎？`)) {
+    if (!await showConfirm(`🔍 共偵測到 ${removedCount} 個重複電臺（相同網址或相同名稱），確定要自動合併清理嗎？`)) {
       return;
     }
 
@@ -548,7 +548,7 @@ function onTouchDragStart(e, idx) {
   };
   async function forceUploadCloud() {
     if (!currentUser || !db) return showToast('請先登入雲端帳號再使用手動同步功能！');
-    if (!confirm(`⬆️ 確定要將目前本機的 ${stations.length} 個電臺與收藏紀錄「強制覆蓋上傳」至雲端嗎？`)) return;
+    if (!await showConfirm(`⬆️ 確定要將目前本機的 ${stations.length} 個電臺與收藏紀錄「強制覆蓋上傳」至雲端嗎？`, { danger: true })) return;
     try {
       clearTimeout(saveDebounceTimer);
       await db.collection('users').doc(currentUser.uid).set({
@@ -565,7 +565,7 @@ function onTouchDragStart(e, idx) {
 
   async function forceDownloadCloud() {
     if (!currentUser || !db) return showToast('請先登入雲端帳號再使用雲端還原功能！');
-    if (!confirm('⬇️ 確定要從雲端下載資料並「強制覆蓋」目前本機的電臺清單嗎？')) return;
+    if (!await showConfirm('⬇️ 確定要從雲端下載資料並「強制覆蓋」目前本機的電臺清單嗎？', { danger: true })) return;
     try {
       const docSnap = await db.collection('users').doc(currentUser.uid).get();
       if (!docSnap.exists) return showToast('⚠️ 雲端目前尚無任何備份資料！');
