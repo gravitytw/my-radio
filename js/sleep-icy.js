@@ -1,6 +1,28 @@
 // Sleep timer + ICY metadata polling (updates Media Session on title change).
   let sleepEndTimestamp = 0;
 
+  // Hosts known not to allow cross-origin ICY reads: the Icy-MetaData header
+  // triggers a CORS preflight these servers reject, so fetching only spams
+  // the console with ERR_FAILED. Skip them up front; playback is unaffected.
+  // (Reading their titles would require a server-side proxy.)
+  const ICY_BLOCKED_HOSTS = new Set(['stream.rcs.revma.com']);
+  // Hosts that failed once this session: remember and stop retrying them.
+  const icyFailedHosts = new Set();
+  let icyAbortController = null;
+  let icyPollingUrl = null;
+
+  function icyHostOf(url) {
+    try { return new URL(url).hostname; } catch (e) { return ''; }
+  }
+  function icyIsBlocked(url) {
+    const host = icyHostOf(url);
+    return ICY_BLOCKED_HOSTS.has(host) || icyFailedHosts.has(host);
+  }
+  function stopIcyPolling() {
+    if (icyTimer) { clearInterval(icyTimer); icyTimer = null; }
+    if (icyAbortController) { icyAbortController.abort(); icyAbortController = null; }
+  }
+
   function setSleepTimer(minutes) {
     clearInterval(sleepTimerId);
     sleepTimerId = null;
@@ -74,7 +96,8 @@
   }
 
     function startIcyPolling(st, isHls) {
-    if (icyTimer) { clearInterval(icyTimer); icyTimer = null; }
+    stopIcyPolling();
+    icyPollingUrl = st.url;
     const icyEl = document.getElementById('icyMetadata');
     if (isHls) { icyEl.textContent = `🎵 HLS 串流直播中：${st.name}`; return; }
 
@@ -85,6 +108,11 @@
       return;
     }
 
+    if (icyIsBlocked(st.url)) {
+      icyEl.textContent = `🎵 串流播放中（此電臺未開放跨網域曲目讀取）`;
+      return;
+    }
+
     icyEl.textContent = '🎵 正在偵測 ICY 節目曲目資訊...';
     fetchIcyMetadata(st.url);
     // 改為每 30 秒輪詢一次，省下一半額外網路流量與伺服器負擔
@@ -92,10 +120,14 @@
   }
 
   async function fetchIcyMetadata(url) {
+    if (icyIsBlocked(url)) return;
     const icyEl = document.getElementById('icyMetadata');
+    const controller = new AbortController();
+    icyAbortController = controller;
+    const timeoutId = setTimeout(() => controller.abort(), 8000);
     try {
-      const controller = new AbortController();
       const res = await fetch(url, { headers: { 'Icy-MetaData': '1' }, signal: controller.signal });
+      if (url !== icyPollingUrl) return; // 已切台，舊請求不要寫回畫面
       const metaint = parseInt(res.headers.get('icy-metaint'), 10);
       const stationGenre = res.headers.get('icy-genre') || '';
       if (!metaint || !res.body) {
@@ -112,10 +144,11 @@
         received += value.length;
       }
       controller.abort();
+      if (url !== icyPollingUrl) return;
       const fullBuf = new Uint8Array(received);
       let offset = 0;
       for (const c of chunks) { fullBuf.set(c, offset); offset += c.length; }
-      const metaLen = fullBuf[metaint] * 16;
+      const metaLen = received > metaint ? fullBuf[metaint] * 16 : 0;
       if (metaLen > 0) {
         const metaStr = new TextDecoder('utf-8').decode(fullBuf.slice(metaint + 1, metaint + 1 + metaLen));
         const match = metaStr.match(/StreamTitle='([^']*)';/);
@@ -130,6 +163,13 @@
       }
       icyEl.textContent = `🎵 電臺直播中 (無曲目資訊)`;
     } catch (e) {
+      if (url !== icyPollingUrl) return; // 切台造成的中止，不要誤報也不要記黑名單
+      // 第一次失敗就記住這個 host 並停止輪詢，避免每 30 秒重試洗版 Console
+      icyFailedHosts.add(icyHostOf(url));
+      if (icyTimer) { clearInterval(icyTimer); icyTimer = null; }
       icyEl.textContent = `🎵 串流播放中（此電臺未開放跨網域曲目讀取）`;
+    } finally {
+      clearTimeout(timeoutId);
+      if (icyAbortController === controller) icyAbortController = null;
     }
   }

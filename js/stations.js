@@ -65,7 +65,7 @@
 
   let icyTimer = null;
   let titleMarqueeTimer = null;
-  const DEFAULT_PAGE_TITLE = "Roy's 雲端網路廣播播放器 // CYBER HUD v4.4";
+  const DEFAULT_PAGE_TITLE = "Roy's 雲端網路廣播播放器 // CYBER HUD v4.5";
 
   const audio = document.getElementById('audioPlayer');
   const nativeAudio = document.getElementById('nativeAudioPlayer');

@@ -1,11 +1,11 @@
-# Roy's Radio — CYBER HUD v4.4
+# Roy's Radio — CYBER HUD v4.5
 
 單一 HTML（v4.3）拆分優化版。功能與電台清單、Firebase 設定值皆保留原樣。
 
 ## 結構
 
 ```
-index.html            頁面骨架（引用 css/js，皆帶 ?v=4.4 版本參數）
+index.html            頁面骨架（引用 css/js，皆帶 ?v=4.5 版本參數）
 css/style.css         原 <style> 全數抽出
 js/loader.js          外部函式庫載入（HLS.js、Firebase compat）
 js/firebase.js        firebaseConfig（原值未改）+ 初始化
@@ -62,7 +62,7 @@ inline `onclick` 全域函式；傳統 script 可完整保留全域函式與載�
 ### 3. 版本統一
 - 全站統一 **v4.4**（原檔標題 v4.3、內部 APP_VERSION 卻是 v4.7，已統一）。
 - `version.json` 為版本單一來源，頁面啟動讀取後同步標題與 H1 顯示。
-- css/js 引用帶 `?v=4.4`，升版時改 version.json + 引用參數 + sw.js 的 CACHE 名稱。
+- css/js 引用帶 `?v=4.5`，升版時改 version.json + 引用參數 + sw.js 的 CACHE 名稱。
 
 ## 部署（GitHub Pages 與 Firebase 同步，解決版本不一致）
 
