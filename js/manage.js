@@ -259,7 +259,12 @@ function onTouchDragStart(e, idx) {
       }
     };
     const testOne = async (url) => {
-      if (await probe(url, 6000)) return 'ok';
+      // Revma redirects https streams to plain-http edge hosts, so a direct
+      // probe from this https page is blocked as mixed content and spams
+      // the console. Probe those through the proxy only.
+      let host = '';
+      try { host = new URL(url).hostname; } catch (e) {}
+      if (!host.endsWith('.rcs.revma.com') && await probe(url, 6000)) return 'ok';
       return (await probe(CORS_PROXY + encodeURIComponent(url), 7000)) ? 'ok' : 'fail';
     };
 
