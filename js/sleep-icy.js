@@ -6,6 +6,12 @@
   // the console with ERR_FAILED. Skip them up front; playback is unaffected.
   // (Reading their titles would require a server-side proxy.)
   const ICY_BLOCKED_HOSTS = new Set(['stream.rcs.revma.com']);
+  // Revma serves the same station IDs from many subdomains (n03., n15a-eu.,
+  // ...); all of them reject the CORS preflight, so treat the whole domain
+  // as blocked and read titles through the proxy instead.
+  function icyHostBlocked(host) {
+    return ICY_BLOCKED_HOSTS.has(host) || host.endsWith('.rcs.revma.com');
+  }
   // Optional: deploy tools/icy-proxy-worker.js (Cloudflare Workers) and paste
   // its URL here, e.g. 'https://icy-proxy.<you>.workers.dev'. Blocked hosts
   // then read track titles through the proxy instead of showing no title.
@@ -20,7 +26,7 @@
   }
   function icyIsBlocked(url) {
     const host = icyHostOf(url);
-    return ICY_BLOCKED_HOSTS.has(host) || icyFailedHosts.has(host);
+    return icyHostBlocked(host) || icyFailedHosts.has(host);
   }
   function stopIcyPolling() {
     if (icyTimer) { clearInterval(icyTimer); icyTimer = null; }
@@ -112,7 +118,7 @@
       return;
     }
 
-    if (icyIsBlocked(st.url) && !ICY_PROXY_URL) {
+    if (icyIsBlocked(st.url) && !(ICY_PROXY_URL && icyHostBlocked(icyHostOf(st.url)))) {
       icyEl.textContent = `🎵 串流播放中（此電臺未開放跨網域曲目讀取）`;
       return;
     }
@@ -125,7 +131,7 @@
 
   async function fetchIcyMetadata(url) {
     if (icyIsBlocked(url)) {
-      if (ICY_PROXY_URL) return fetchIcyViaProxy(url);
+      if (ICY_PROXY_URL && icyHostBlocked(icyHostOf(url))) return fetchIcyViaProxy(url);
       return;
     }
     const icyEl = document.getElementById('icyMetadata');
@@ -188,7 +194,14 @@
     icyAbortController = controller;
     const timeoutId = setTimeout(() => controller.abort(), 8000);
     try {
-      const res = await fetch(ICY_PROXY_URL.replace(/\/$/, '') + '/icy?url=' + encodeURIComponent(url), { signal: controller.signal });
+      // The proxy only allows stream.rcs.revma.com upstream; the same
+      // station ID works on that host, so normalize Revma subdomains.
+      let proxyTarget = url;
+      try {
+        const u = new URL(url);
+        if (u.hostname.endsWith('.rcs.revma.com')) { u.hostname = 'stream.rcs.revma.com'; proxyTarget = u.toString(); }
+      } catch (e) {}
+      const res = await fetch(ICY_PROXY_URL.replace(/\/$/, '') + '/icy?url=' + encodeURIComponent(proxyTarget), { signal: controller.signal });
       if (url !== icyPollingUrl) return;
       if (!res.ok) throw new Error('proxy ' + res.status);
       const data = await res.json();
