@@ -1,6 +1,6 @@
 // Preset stations, shared state, wake lock, audio elements.
   const _H = "https://";
-  const _R = _H + "https://ihrhls.com";
+  const _R = _H + "stream.rcs.revma.com/";
   const _P = _H + "stream.pbs.gov.tw/live/";
   const PRESET_STATIONS = [
     { name: "🔵中廣流行網(I like radio)", url: _R + "aw9uqyxy2tzuv", category: "音樂" },
@@ -65,7 +65,7 @@
 
   let icyTimer = null;
   let titleMarqueeTimer = null;
-  const DEFAULT_PAGE_TITLE = "Roy's 雲端網路廣播播放器 // CYBER HUD v4.5";
+  const DEFAULT_PAGE_TITLE = "Roy's 雲端網路廣播播放器 // CYBER HUD v4.6";
 
   const audio = document.getElementById('audioPlayer');
   const nativeAudio = document.getElementById('nativeAudioPlayer');

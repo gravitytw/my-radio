@@ -69,10 +69,20 @@
       btn.textContent = isCar ? '🚘 退出車用' : '🚘 車用模式';
       btn.className = isCar ? 'btn-mini btn-pink' : 'btn-mini btn-green';
     }
-    if (isCar) requestWakeLock();
-    else releaseWakeLock();
+    // requestWakeLock/releaseWakeLock are defined in stations.js, which loads
+    // after app.js. Guard the calls so restoring car mode on startup does not
+    // throw a ReferenceError and abort the rest of this script.
+    if (isCar) { if (typeof requestWakeLock === 'function') requestWakeLock(); }
+    else if (typeof releaseWakeLock === 'function') releaseWakeLock();
   }
-  if (localStorage.getItem('roy_car_mode') === '1') toggleCarMode(true);
+  if (localStorage.getItem('roy_car_mode') === '1') {
+    toggleCarMode(true);
+    // By DOMContentLoaded every classic script has run, so the wake lock
+    // helper exists; request it then for the restored car mode.
+    document.addEventListener('DOMContentLoaded', () => {
+      if (document.body.classList.contains('car-mode') && typeof requestWakeLock === 'function') requestWakeLock();
+    });
+  }
 
    function speakCarFeedback(message) {
     if (!document.body.classList.contains('car-mode')) return;
