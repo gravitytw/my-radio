@@ -19,9 +19,9 @@
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
   <link rel="apple-touch-icon" sizes="180x180" href="./icon-180.png" />
-  <title>Roy的網路廣播播放器 // CYBER HUD v4.8.1</title>
-  <script src="./js/loader.js?v=4.8.1"></script>
-  <link rel="stylesheet" href="./css/style.css?v=4.8.1" />
+  <title>Roy的網路廣播播放器 // CYBER HUD v4.9</title>
+  <script src="./js/loader.js?v=4.9"></script>
+  <link rel="stylesheet" href="./css/style.css?v=4.9" />
 </head>
 <body>
 <div class="container" role="main">
@@ -32,7 +32,7 @@
 
   <div class="hud-box top-bar">
     <div>
-      <h1>⚡ Roy's Radio player <small style="font-size:0.55em;color:#00ff9d;">// CYBER HUD v4.8.1</small></h1>
+      <h1>⚡ Roy's Radio player <small style="font-size:0.55em;color:#00ff9d;">// CYBER HUD v4.9</small></h1>
       <div class="clock" id="clockDisplay">📅 載入時間中...</div>
     </div>
     <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
@@ -71,10 +71,10 @@
       </div>
 
       <div class="tabs" role="group" aria-label="電臺清單檢視">
-        <button type="button" class="tab-btn active" aria-pressed="true" onclick="setFilter('all', this)">📻 全部清單</button>
-        <button type="button" class="tab-btn" aria-pressed="false" onclick="setFilter('fav', this)">⭐ 我的最愛</button>
-        <button type="button" class="tab-btn" aria-pressed="false" onclick="setFilter('history', this)">🕒 播放紀錄</button>
-        <button type="button" class="tab-btn btn-green" aria-pressed="false" onclick="setFilter('presets', this)">📦 預設電臺庫</button>
+        <button type="button" class="tab-btn active" aria-pressed="true" data-filter="all" onclick="setFilter('all', this)">📻 全部清單</button>
+        <button type="button" class="tab-btn" aria-pressed="false" data-filter="fav" onclick="setFilter('fav', this)">⭐ 我的最愛</button>
+        <button type="button" class="tab-btn" aria-pressed="false" data-filter="history" onclick="setFilter('history', this)">🕒 播放紀錄</button>
+        <button type="button" class="tab-btn btn-green" aria-pressed="false" data-filter="presets" onclick="setFilter('presets', this)">📦 預設電臺庫</button>
       </div>
 
       <div class="filter-toolbar">
@@ -98,6 +98,11 @@
         <select id="stationSelect" aria-label="選擇電臺" onchange="playSelectedStation()">
           <option value="">-- 請選擇電臺 --</option>
         </select>
+        <div id="carFilterBar" role="group" aria-label="車用模式電臺清單切換">
+          <button type="button" class="tab-btn car-tab-btn active" data-filter="all" aria-pressed="true" onclick="setFilter('all', this)">📻 全部</button>
+          <button type="button" class="tab-btn car-tab-btn" data-filter="fav" aria-pressed="false" onclick="setFilter('fav', this)">⭐ 最愛</button>
+          <button type="button" class="tab-btn car-tab-btn" data-filter="history" aria-pressed="false" onclick="setFilter('history', this)">🕒 紀錄</button>
+        </div>
         <div style="margin-bottom:10px;text-align:right;">
           <button type="button" id="toggleQuickGridBtn" class="btn-mini btn-idle-guide" onclick="toggleQuickGrid()">⚡ 快捷選台牆 ▼</button>
 
@@ -311,18 +316,18 @@
     </div>
   </div>
 </div>
-  <script src="./js/firebase.js?v=4.8.1"></script>
-  <script src="./js/app.js?v=4.8.1"></script>
-  <script src="./js/stations.js?v=4.8.1"></script>
-  <script src="./js/audio-eq.js?v=4.8.1"></script>
-  <script src="./js/auth-cloud.js?v=4.8.1"></script>
-  <script src="./js/station-list.js?v=4.8.1"></script>
-  <script src="./js/reconnect.js?v=4.8.1"></script>
-  <script src="./js/media-session.js?v=4.8.1"></script>
-  <script src="./js/player.js?v=4.8.1"></script>
-  <script src="./js/sleep-icy.js?v=4.8.1"></script>
-  <script src="./js/recording.js?v=4.8.1"></script>
-  <script src="./js/manage.js?v=4.8.1"></script>
-  <script src="./js/app-init.js?v=4.8.1"></script>
+  <script src="./js/firebase.js?v=4.9"></script>
+  <script src="./js/app.js?v=4.9"></script>
+  <script src="./js/stations.js?v=4.9"></script>
+  <script src="./js/audio-eq.js?v=4.9"></script>
+  <script src="./js/auth-cloud.js?v=4.9"></script>
+  <script src="./js/station-list.js?v=4.9"></script>
+  <script src="./js/reconnect.js?v=4.9"></script>
+  <script src="./js/media-session.js?v=4.9"></script>
+  <script src="./js/player.js?v=4.9"></script>
+  <script src="./js/sleep-icy.js?v=4.9"></script>
+  <script src="./js/recording.js?v=4.9"></script>
+  <script src="./js/manage.js?v=4.9"></script>
+  <script src="./js/app-init.js?v=4.9"></script>
 </body>
 </html>

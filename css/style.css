@@ -335,6 +335,20 @@
       padding: 8px 14px;
       font-size: 1rem;
     }
+    #carFilterBar { display: none; }
+    body.car-mode #carFilterBar {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    body.car-mode .car-tab-btn {
+      flex: 1;
+      min-height: 56px;
+      font-size: 1.1rem;
+      font-weight: bold;
+      border-width: 2px;
+      border-radius: 10px;
+    }
     body.car-mode #selectModeBox {
       display: block !important;
       margin-top: 14px;

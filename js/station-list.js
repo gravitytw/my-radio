@@ -1,13 +1,19 @@
 // Filters, search, dropdown/list rendering, favorites, history.
   function setFilter(filter, btnEl) {
     currentFilter = filter;
-    document.querySelectorAll('.tab-btn').forEach(b => { b.classList.remove('active'); b.setAttribute('aria-pressed', 'false'); });
-    if (btnEl) { btnEl.classList.add('active'); btnEl.setAttribute('aria-pressed', 'true'); }
+    // Keep the normal tabs and the car-mode filter bar in sync.
+    document.querySelectorAll('.tab-btn').forEach(b => {
+      const on = b.dataset.filter === filter;
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
 
     const selectBox = document.getElementById('selectModeBox');
     const listBox = document.getElementById('listViewBox');
+    const inCarMode = document.body.classList.contains('car-mode');
 
-    if (filter === 'all' || filter === 'fav') {
+    // Car mode: history also uses the big quick-select grid (no small list).
+    if (filter === 'all' || filter === 'fav' || (filter === 'history' && inCarMode)) {
       selectBox.classList.remove('hidden');
       listBox.classList.add('hidden');
       renderDropdown();
@@ -21,7 +27,10 @@
 
   function applySearchFilter() {
     if (currentFilter === 'all' || currentFilter === 'fav') renderDropdown();
-    else if (currentFilter === 'history') renderHistory();
+    else if (currentFilter === 'history') {
+      if (document.body.classList.contains('car-mode')) renderDropdown();
+      else renderHistory();
+    }
     else if (currentFilter === 'presets') renderPresets();
   }
 
@@ -40,9 +49,11 @@
     sel.innerHTML = '<option value="">-- 請選擇電臺 --</option>';
     const visibleList = [];
 
+    const historyUrls = currentFilter === 'history' ? playHistory.map(h => h.url) : null;
     stations.forEach((st, idx) => {
       const isFav = favorites.includes(st.url);
       if (currentFilter === 'fav' && !isFav) return;
+      if (historyUrls && !historyUrls.includes(st.url)) return;
       if (!matchesSearch(st)) return;
       const opt = document.createElement('option');
       opt.value = idx;
@@ -54,8 +65,13 @@
     });
 
        if (quickGrid) {
-      const sorted = [...visibleList].sort((a, b) => (b.isFav ? 1 : 0) - (a.isFav ? 1 : 0)).slice(0, 12);
-      quickGrid.innerHTML = sorted.map(item => `
+      const sorted = (currentFilter === 'history'
+        ? [...visibleList].sort((a, b) => historyUrls.indexOf(a.st.url) - historyUrls.indexOf(b.st.url))
+        : [...visibleList].sort((a, b) => (b.isFav ? 1 : 0) - (a.isFav ? 1 : 0))
+      ).slice(0, 12);
+      quickGrid.innerHTML = sorted.length === 0
+        ? `<div style="grid-column:1/-1;text-align:center;color:var(--text-dim);padding:14px;">${currentFilter === 'fav' ? '尚無收藏電臺' : currentFilter === 'history' ? '尚無播放紀錄' : '無符合的電臺'}</div>`
+        : sorted.map(item => `
         <button type="button" class="quick-chip ${item.idx === currentStationIndex ? 'active' : ''}"
              data-idx="${item.idx}"
              draggable="true"

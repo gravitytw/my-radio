@@ -102,6 +102,11 @@
     // throw a ReferenceError and abort the rest of this script.
     if (isCar) { if (typeof requestWakeLock === 'function') requestWakeLock(); }
     else if (typeof releaseWakeLock === 'function') releaseWakeLock();
+    // Re-apply the list filter for the new mode (car mode has its own
+    // 全部/最愛/紀錄 bar; presets are not offered while driving).
+    if (typeof setFilter === 'function' && typeof currentFilter !== 'undefined') {
+      setFilter(isCar && currentFilter === 'presets' ? 'all' : currentFilter);
+    }
   }
   if (localStorage.getItem('roy_car_mode') === '1') {
     toggleCarMode(true);
