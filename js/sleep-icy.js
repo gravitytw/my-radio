@@ -9,7 +9,7 @@
   // Optional: deploy tools/icy-proxy-worker.js (Cloudflare Workers) and paste
   // its URL here, e.g. 'https://icy-proxy.<you>.workers.dev'. Blocked hosts
   // then read track titles through the proxy instead of showing no title.
-  const ICY_PROXY_URL = '';
+  const ICY_PROXY_URL = 'https://roy-icy-proxy.ming-answer.workers.dev';
   // Hosts that failed once this session: remember and stop retrying them.
   const icyFailedHosts = new Set();
   let icyAbortController = null;
