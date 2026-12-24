@@ -1,10 +1,10 @@
-// Roy's Radio service worker v4.7.6
+// Roy's Radio service worker v4.8
 // HTML / version.json / sw.js: network-first (always fresh, fixes version drift)
 // css/js/icons (versioned with ?v=): cache-first
 // Audio streams & cross-origin: never intercepted.
-const CACHE = 'roy-radio-v4.7.6';
+const CACHE = 'roy-radio-v4.8';
 const CORE = ['./index.html', './manifest.json', './version.json', './icon-180.png', './icon-192.png', './icon-512.png',
-  './css/style.css?v=4.7.6'];
+  './css/style.css?v=4.8'];
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE)).catch(() => {}));
 });

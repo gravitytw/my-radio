@@ -43,21 +43,21 @@
     { name: '霓虹紫羅蘭', glow: '#d966ff', rgb: '217, 102, 255', sub: '#eeb3ff', green: '#00f3ff', pink: '#ff007f', bg: '#1e1035', dark: '#0d0717' },
     { name: '琥珀黃金', glow: '#ffb700', rgb: '255, 183, 0', sub: '#ffe082', green: '#00ff9d', pink: '#ff4444', bg: '#261a08', dark: '#120c03' },
     { name: '血色櫻花紅', glow: '#ff2a6d', rgb: '255, 42, 109', sub: '#ff85a2', green: '#05d9e8', pink: '#ffbe0b', bg: '#2b0916', dark: '#14040a' },
-    { name: '極地冰川藍', glow: '#38bdf8', rgb: '56, 189, 248', sub: '#bae6fd', green: '#34d399', pink: '#f472b6', bg: '#0c243c', dark: '#06111d' },
     { name: '日落霓虹橘', glow: '#ff6b35', rgb: '255, 107, 53', sub: '#ffb085', green: '#ffd166', pink: '#ef476f', bg: '#2b1226', dark: '#140712' },
     { name: '星際銀白', glow: '#e2e8f0', rgb: '226, 232, 240', sub: '#f8fafc', green: '#38bdf8', pink: '#fb7185', bg: '#1e293b', dark: '#090d14' },
-    { name: '森林鼠尾草（柔和）', glow: '#84a98c', rgb: '132, 169, 140', sub: '#cad2c5', green: '#a3b18a', pink: '#e07a5f', bg: '#1b2621', dark: '#0f1613' },
-    { name: '暖冬焦糖拿鐵（柔和）', glow: '#d4a373', rgb: '212, 163, 115', sub: '#faedcd', green: '#ccd5ae', pink: '#e5989b', bg: '#281e18', dark: '#140f0c' },
-    { name: '暮靄薰衣草（柔和）', glow: '#b8b8ff', rgb: '184, 184, 255', sub: '#e0e1ff', green: '#9bf6ff', pink: '#ffadad', bg: '#1f1d36', dark: '#100f1c' },
-    { name: '靜謐深海藍（柔和）', glow: '#7ea8be', rgb: '126, 168, 190', sub: '#c2dfe3', green: '#98c1d9', pink: '#ee6c4d', bg: '#162530', dark: '#0b1319' },
-    { name: '京都抹茶奶綠（柔和）', glow: '#95b89c', rgb: '149, 184, 156', sub: '#d8e6db', green: '#b7d3b0', pink: '#e29578', bg: '#18261d', dark: '#0c140f' },
-    { name: '冰霧莫蘭迪灰（柔和）', glow: '#94a3b8', rgb: '148, 163, 184', sub: '#cbd5e1', green: '#7dd3fc', pink: '#fda4af', bg: '#1b222c', dark: '#0e1218' },
-    { name: '晨曦杏桃微光（柔和）', glow: '#e6a895', rgb: '230, 168, 149', sub: '#f8dcd2', green: '#f3c69f', pink: '#e07a7a', bg: '#291c1b', dark: '#150e0d' },
-    { name: '琉璃薄荷青（柔和）', glow: '#76c7c0', rgb: '118, 199, 192', sub: '#bceae6', green: '#9be3ce', pink: '#f28482', bg: '#132626', dark: '#091414' },
-    { name: '午夜藍莓奶昔（柔和）', glow: '#9b9ece', rgb: '155, 158, 206', sub: '#d2d4f0', green: '#8ecae6', pink: '#f4978e', bg: '#1a1b30', dark: '#0d0e1a' },
-    { name: '燕麥奶霜白（柔和）', glow: '#cfc6b8', rgb: '207, 198, 184', sub: '#ebe6de', green: '#b5c99a', pink: '#e5989b', bg: '#24221e', dark: '#12110f' }
+    { name: '森林鼠尾草（柔和）', glow: '#84a98c', rgb: '132, 169, 140', sub: '#cad2c5', green: '#a3b18a', pink: '#e07a5f', bg: '#1b2621', dark: '#0f1613' }
   ];
-  let currentThemeIdx = parseInt(localStorage.getItem('roy_hud_theme') || '0', 10) % HUD_THEMES.length;
+  // v4.8: themes trimmed from 18 to 8 clearly distinct ones (the ten soft
+  // variants looked too similar). Map a saved old index to the closest new
+  // theme so returning users keep a similar colour.
+  const OLD_THEME_MAP = [0, 1, 2, 3, 4, 0, 5, 6, 7, 3, 2, 0, 7, 6, 5, 7, 2, 6];
+  let currentThemeIdx = parseInt(localStorage.getItem('roy_hud_theme') || '0', 10);
+  if (localStorage.getItem('roy_hud_theme_v') !== '2') {
+    currentThemeIdx = OLD_THEME_MAP[currentThemeIdx] ?? 0;
+    localStorage.setItem('roy_hud_theme', currentThemeIdx);
+    localStorage.setItem('roy_hud_theme_v', '2');
+  }
+  if (!(currentThemeIdx >= 0 && currentThemeIdx < HUD_THEMES.length)) currentThemeIdx = 0;
 
   function applyHudTheme(idx) {
     const safeIdx = (idx >= 0 && idx < HUD_THEMES.length) ? idx : 0;
