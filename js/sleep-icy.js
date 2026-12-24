@@ -20,6 +20,7 @@
   const icyFailedHosts = new Set();
   let icyAbortController = null;
   let icyPollingUrl = null;
+  const icyProxyRetries = {};
 
   function icyHostOf(url) {
     try { return new URL(url).hostname; } catch (e) { return ''; }
@@ -206,6 +207,7 @@
       if (!res.ok) throw new Error('proxy ' + res.status);
       const data = await res.json();
       if (url !== icyPollingUrl) return;
+      delete icyProxyRetries[url];
       if (data && data.title) {
         icyEl.textContent = `🎵 正在播放：${data.title}`;
         if (currentStationIndex >= 0 && stations[currentStationIndex]) {
@@ -218,6 +220,13 @@
     } catch (e) {
       if (url !== icyPollingUrl) return;
       icyEl.textContent = `🎵 串流播放中（曲目資訊暫時無法取得）`;
+      // Transient failures (common on mobile right after switching) retry
+      // in 5s instead of waiting for the 30s poll; cap at 3 quick retries.
+      if ((icyProxyRetries[url] = (icyProxyRetries[url] || 0) + 1) <= 3) {
+        setTimeout(() => {
+          if (url === icyPollingUrl && !document.hidden && !activeAudio.paused) fetchIcyMetadata(url);
+        }, 5000);
+      }
     } finally {
       clearTimeout(timeoutId);
       if (icyAbortController === controller) icyAbortController = null;
