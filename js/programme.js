@@ -47,14 +47,51 @@ function currentProgramme(key, now) {
   }
   return best;
 }
+function programmeManualMap() {
+  try { return JSON.parse(localStorage.getItem('roy_programme_manual') || '{}'); } catch (e) { return {}; }
+}
+async function editProgrammeManual() {
+  const st = stations[currentStationIndex];
+  if (!st) { showToast('請先選擇並播放一個電臺', 'warn'); return; }
+  const cur = programmeManualMap()[st.url] || {};
+  const program = await showPrompt('節目名稱（留空清除手動資訊，恢復自動）', cur.program || '');
+  if (program === null) return;
+  const map = programmeManualMap();
+  if (!program.trim()) { delete map[st.url]; localStorage.setItem('roy_programme_manual', JSON.stringify(map)); updateProgramme(st); showToast('已清除手動節目資訊'); return; }
+  const host = await showPrompt('主持人', cur.host || '');
+  if (host === null) return;
+  const desc = await showPrompt('節目簡述', cur.desc || '');
+  if (desc === null) return;
+  const photo = await showPrompt('主持人照片網址（可留空）', cur.photo || '');
+  if (photo === null) return;
+  map[st.url] = { program: program.trim(), host: host.trim(), desc: desc.trim(), photo: photo.trim(), start: '', end: '' };
+  localStorage.setItem('roy_programme_manual', JSON.stringify(map));
+  updateProgramme(st);
+  showToast('節目資訊已儲存');
+}
 function updateProgramme(st) {
   const panel = document.getElementById('programmePanel');
   if (!panel) return;
+  if (!st) {
+    document.getElementById('programmeName').textContent = '🎙 節目資訊';
+    document.getElementById('programmeMeta').textContent = '選擇電臺後顯示現在節目';
+    document.getElementById('programmeDesc').textContent = '';
+    document.getElementById('programmeAvatar').textContent = '🎙';
+    return;
+  }
+  const manual = programmeManualMap()[st.url];
   const key = programmeKeyFor(st);
   const now = new Date();
-  const p = key ? currentProgramme(key, now) : null;
-  if (!p) { panel.classList.add('hidden'); return; }
-  panel.classList.remove('hidden');
+  const p = manual || (key ? currentProgramme(key, now) : null);
+  if (!p) {
+    document.getElementById('programmePhoto').classList.add('hidden');
+    const av = document.getElementById('programmeAvatar');
+    av.classList.remove('hidden'); av.textContent = '🎙';
+    document.getElementById('programmeName').textContent = '🎙 節目資訊待補';
+    document.getElementById('programmeMeta').textContent = '此電臺尚無節目表資料';
+    document.getElementById('programmeDesc').textContent = '點右邊「✏️ 填寫」可手動輸入節目、主持人與簡述';
+    return;
+  }
   const img = document.getElementById('programmePhoto');
   const avatar = document.getElementById('programmeAvatar');
   if (p.photo) {
@@ -66,7 +103,7 @@ function updateProgramme(st) {
   }
   document.getElementById('programmeName').textContent = '🎙 ' + p.program;
   document.getElementById('programmeMeta').textContent =
-    (p.host ? '主持人：' + p.host + '　' : '') + p.start + '–' + p.end;
+    (p.host ? '主持人：' + p.host + '　' : '') + (p.start ? p.start + '–' + p.end : '手動填寫');
   document.getElementById('programmeDesc').textContent = p.desc || '';
 }
 function startProgrammeClock() {

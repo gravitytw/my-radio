@@ -63,14 +63,15 @@
           <span id="streamTelemetryTag" class="telemetry-tag">STANDBY // BUF 0.0s</span>
         </div>
         <div class="icy-marquee" id="icyMetadata" aria-live="polite">🎵 即時節目資訊 (ICY)：待機中（點擊此處或下方快捷選台牆即可一鍵收聽）</div>
-        <div id="programmePanel" class="programme-panel hidden" aria-live="polite">
+        <div id="programmePanel" class="programme-panel" aria-live="polite">
           <img id="programmePhoto" class="programme-photo hidden" alt="主持人照片" loading="lazy" />
           <div id="programmeAvatar" class="programme-avatar" aria-hidden="true">🎙</div>
           <div class="programme-text">
-            <div id="programmeName" class="programme-name"></div>
-            <div id="programmeMeta" class="programme-meta"></div>
+            <div id="programmeName" class="programme-name">🎙 節目資訊</div>
+            <div id="programmeMeta" class="programme-meta">選擇電臺後顯示現在節目</div>
             <div id="programmeDesc" class="programme-desc"></div>
           </div>
+          <button type="button" id="programmeEditBtn" class="btn-mini" onclick="editProgrammeManual()" title="手動填寫節目資訊">✏️ 填寫</button>
         </div>
       </div>
 

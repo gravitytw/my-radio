@@ -593,3 +593,5 @@
 body.car-mode .programme-name{font-size:1.6rem}
 body.car-mode .programme-meta{font-size:1.25rem}
 body.car-mode .programme-desc{display:none}
+.programme-text{flex:1;min-width:0}
+#programmeEditBtn{flex:0 0 auto;align-self:flex-start}
