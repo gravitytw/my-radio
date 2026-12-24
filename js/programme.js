@@ -86,14 +86,14 @@ function updateProgramme(st) {
   let p = null;
   if (manual && manual.program) p = manual;
   else if (auto) p = Object.assign({}, auto, manual && manual.photo ? { photo: manual.photo } : {});
-  else if (manual && manual.photo) p = { program: '節目資訊待補', host: '', desc: '點右邊「✏️ 填寫」可手動輸入節目、主持人與簡述', photo: manual.photo, start: '', end: '' };
+  else if (manual && manual.photo) p = { program: '節目資訊待補', host: '', desc: '', photo: manual.photo, start: '', end: '' };
   if (!p) {
     document.getElementById('programmePhoto').classList.add('hidden');
     const av = document.getElementById('programmeAvatar');
     av.classList.remove('hidden'); av.textContent = '🎙';
     document.getElementById('programmeName').textContent = '🎙 節目資訊待補';
     document.getElementById('programmeMeta').textContent = '此電臺尚無節目表資料';
-    document.getElementById('programmeDesc').textContent = '點右邊「✏️ 填寫」可手動輸入節目、主持人與簡述';
+    document.getElementById('programmeDesc').textContent = '';
     return;
   }
   const img = document.getElementById('programmePhoto');
