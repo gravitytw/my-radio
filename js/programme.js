@@ -114,3 +114,40 @@ function startProgrammeClock() {
     }
   }, 30000);
 }
+
+function uploadProgrammePhoto(input) {
+  const st = stations[currentStationIndex];
+  const file = input.files && input.files[0];
+  input.value = '';
+  if (!st) { showToast('請先選擇並播放一個電臺', 'warn'); return; }
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    const img = new Image();
+    img.onload = () => {
+      const size = 256;
+      const canvas = document.createElement('canvas');
+      canvas.width = size; canvas.height = size;
+      const ctx = canvas.getContext('2d');
+      const scale = Math.max(size / img.width, size / img.height);
+      const w = img.width * scale, h = img.height * scale;
+      ctx.drawImage(img, (size - w) / 2, (size - h) / 2, w, h);
+      const map = programmeManualMap();
+      const cur = map[st.url] || { program: '', host: '', desc: '' };
+      cur.photo = canvas.toDataURL('image/jpeg', 0.85);
+      if (!cur.program) {
+        const key = programmeKeyFor(st);
+        const auto = key ? currentProgramme(key, new Date()) : null;
+        if (auto) { cur.program = auto.program; cur.host = auto.host; cur.desc = auto.desc; }
+      }
+      map[st.url] = cur;
+      try {
+        localStorage.setItem('roy_programme_manual', JSON.stringify(map));
+        updateProgramme(st);
+        showToast('主持人照片已儲存');
+      } catch (e) { showToast('儲存失敗：瀏覽器空間不足', 'warn'); }
+    };
+    img.src = reader.result;
+  };
+  reader.readAsDataURL(file);
+}
