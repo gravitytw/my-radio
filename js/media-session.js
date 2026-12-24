@@ -172,7 +172,13 @@
       canvas.toBlob((blob) => {
         if (blob) {
           const newUrl = URL.createObjectURL(blob);
-          if (lastArtworkBlobUrl) URL.revokeObjectURL(lastArtworkBlobUrl);
+          // Delay revoking the previous artwork: the browser may still be
+          // fetching it for Now Playing, and revoking early logs
+          // ERR_FILE_NOT_FOUND for the blob URL.
+          if (lastArtworkBlobUrl) {
+            const oldUrl = lastArtworkBlobUrl;
+            setTimeout(() => URL.revokeObjectURL(oldUrl), 10000);
+          }
           lastArtworkBlobUrl = newUrl;
           resolve(newUrl);
         } else {
