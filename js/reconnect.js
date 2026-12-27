@@ -18,6 +18,8 @@
   let hlsMediaRecoveries = 0;
   let lastProgressTime = -1;
   let lastProgressAt = 0;
+  let awaitingUserGesture = false; // play() blocked by autoplay policy: only a tap can recover
+  let streamLoadFailed = false;    // gave up reconnecting: play button must restart, not pause
   let stallWatchdogId = null;
 
   function reconnectBackoffDelay(attempt) {
@@ -32,6 +34,7 @@
   }
   function resetReconnect() {
     retryCount = 0;
+    useNativeFallback = false; // one-shot per station attempt, not once per page lifetime
     hlsNetworkRecoveries = 0;
     hlsMediaRecoveries = 0;
     cancelReconnect();
@@ -58,8 +61,14 @@
     setStatus('切換相容模式', 'warn', '🔄 啟用無 CORS 備援播放...');
     activeAudio.volume = document.getElementById('volumeSlider').value;
     activeAudio.src = stations[currentStationIndex].url;
+    noteStreamProgress();
     if (typeof setupMediaSession === 'function') setupMediaSession(stations[currentStationIndex]);
-    activeAudio.play().catch(() => handleStreamError('native-fallback'));
+    const p = activeAudio.play();
+    if (p && p.catch) p.catch(err => {
+      if (err && err.name === 'NotAllowedError' && typeof handlePlayPromise === 'function') {
+        handlePlayPromise(Promise.reject(err), streamGeneration);
+      } else handleStreamError('native-fallback');
+    });
     return true;
   }
 
@@ -73,6 +82,9 @@
     }
     if (retryCount === 3 && tryNativeFallback()) return;
     if (retryCount >= MAX_RETRIES) {
+      streamLoadFailed = true;
+      const btn = document.getElementById('playPauseBtn');
+      if (btn) btn.textContent = '▶ 播放';
       setStatus('連線失敗', 'err', '❌ 已達最大重連次數，請檢查網址或按播放手動重試');
       stopTitleMarquee('❌ [連線失敗]');
       if (typeof syncMediaSessionState === 'function') syncMediaSessionState();
@@ -123,22 +135,27 @@
   }
 
   function onStreamStall(kind) {
-    if (isUserPaused || currentStationIndex < 0) return;
+    if (isUserPaused || currentStationIndex < 0 || awaitingUserGesture || streamLoadFailed) return;
     clearTimeout(stallDebounceTimer);
-    stallDebounceTimer = setTimeout(() => {
-      if (isUserPaused || !activeAudio) return;
-      if (activeAudio.paused) return; // pause path owns this state
+    const check = () => {
+      stallDebounceTimer = null;
+      if (isUserPaused || !activeAudio || awaitingUserGesture || streamLoadFailed) return;
+      if (activeAudio.currentTime !== lastProgressTime) { noteStreamProgress(); return; }
+      // currentTime has not advanced: dead stream once past the grace period.
+      // Recheck until then instead of firing once early and never again
+      // (the old one-shot check was the "stuck on 載入中 forever" path).
+      if (Date.now() - lastProgressAt > 12000) { scheduleReconnect('卡頓逾時'); return; }
       setStatus('緩衝中', 'warn', kind === 'stalled' ? '⚠️ 串流停滯，監測恢復中...' : '⏳ 網路緩衝中...');
-      // If currentTime has not advanced for 12s, treat as a dead stream.
-      if (Date.now() - lastProgressAt > 12000) scheduleReconnect('卡頓逾時');
-    }, 2500);
+      stallDebounceTimer = setTimeout(check, 4000);
+    };
+    stallDebounceTimer = setTimeout(check, 2500);
   }
 
   function startStallWatchdog() {
     if (stallWatchdogId) return;
     noteStreamProgress();
     stallWatchdogId = setInterval(() => {
-      if (isUserPaused || currentStationIndex < 0 || !activeAudio || activeAudio.paused) {
+      if (isUserPaused || currentStationIndex < 0 || !activeAudio || awaitingUserGesture || streamLoadFailed) {
         noteStreamProgress();
         return;
       }
@@ -146,8 +163,11 @@
         noteStreamProgress();
         return;
       }
-      // currentTime frozen while supposedly playing
-      if (Date.now() - lastProgressAt > 15000 && activeAudio.readyState < 3) {
+      // currentTime frozen while supposedly loading/playing. Do not exempt
+      // paused=true (iOS keeps paused=true while a play() is pending) or
+      // readyState>=3 (iOS HLS can report data yet never advance): both
+      // used to leave the page on 載入中 with no sound and no retry.
+      if (Date.now() - lastProgressAt > 15000) {
         lastProgressAt = Date.now(); // avoid re-firing every tick while reconnect is pending
         scheduleReconnect('播放凍結');
       }
@@ -170,10 +190,15 @@
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState !== 'visible') return;
     if (typeof syncMediaSessionState === 'function') syncMediaSessionState();
-    if (isUserPaused || currentStationIndex < 0 || !activeAudio) return;
+    if (isUserPaused || currentStationIndex < 0 || !activeAudio || awaitingUserGesture) return;
     // Returning to foreground: if the OS paused us or the stream froze in background, recover.
     if (activeAudio.paused) {
-      activeAudio.play().catch(() => scheduleReconnect('回前景恢復'));
+      const p = activeAudio.play();
+      if (p && p.catch) p.catch(err => {
+        if (err && err.name === 'NotAllowedError' && typeof handlePlayPromise === 'function') {
+          handlePlayPromise(Promise.reject(err), streamGeneration);
+        } else scheduleReconnect('回前景恢復');
+      });
     } else if (Date.now() - lastProgressAt > 20000 && activeAudio.currentTime === lastProgressTime) {
       scheduleReconnect('背景凍結');
     } else {
