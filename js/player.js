@@ -20,17 +20,20 @@
       if (generation !== streamGeneration || isUserPaused) return;
       if (err && err.name === 'AbortError') return; // interrupted by pause/switch: not an error
       if (err && err.name === 'NotAllowedError') {
-        // Autoplay blocked: watchdog must not retry-loop against the policy;
-        // show a play button so one tap (a real gesture) recovers sound.
-        awaitingUserGesture = true;
-        streamLoadFailed = false;
-        document.getElementById('playPauseBtn').textContent = '▶ 播放';
-        setStatus('等待播放', 'warn', '👆 瀏覽器阻擋自動播放，請按播放鍵');
-        stopTitleMarquee('👆 [請按播放]');
-        syncMediaSessionState();
+        // Stop all rescue timers and align badge/button: wait for a tap.
+        markAwaitingUserPlay();
         return;
       }
       handleStreamError('播放失敗');
+    });
+  }
+
+  // Direct playback failed: lazily load HLS.js and retry through it once.
+  function tryHlsFallback(idx, generation) {
+    ensureHls().then(ok => {
+      if (generation !== streamGeneration || isUserPaused) return;
+      if (ok && typeof Hls !== 'undefined' && Hls.isSupported()) startStream(idx, true, true);
+      else handleStreamError('串流失敗');
     });
   }
 
@@ -40,9 +43,7 @@
     if (!isRetry) resetReconnect();
     const generation = ++streamGeneration;
     isUserPaused = false;
-    awaitingUserGesture = false;
-    streamLoadFailed = false;
-    document.getElementById('playPauseBtn').textContent = '⏸ 暫停';
+    awaitingUserPlay = false;
     currentStationIndex = idx;
     const st = stations[idx];
 
@@ -56,12 +57,17 @@
     }
 
     document.getElementById('nowPlayingTitle').textContent = st.name;
+    if (typeof updateProgramme === 'function') { updateProgramme(st); startProgrammeClock(); }
     const qBtn = document.getElementById('toggleQuickGridBtn');
     if (qBtn) qBtn.classList.remove('btn-idle-guide');
     if (!isRetry) speakStationName(st.name);
     if (st.note) document.getElementById('icyMetadata').textContent = `📝 節目備忘：${st.note}`;
     setStatus('連線中...', 'warn', '⏳ 載入串流...');
+    document.getElementById('playPauseBtn').textContent = '⏸ 暫停';
     stopTitleMarquee('⏳ [連線中]');
+    // If 'playing' never arrives (stuck loading), reconnect after 15s.
+    // The stall watchdog cannot see this state: a loading element is paused.
+    armLoadWatchdog(generation);
     updateFavButton();
     renderDropdown();
     if (!isRetry) addToHistory(st);
@@ -80,7 +86,6 @@
     if (isIOS) {
       // iOS Safari: native HLS + Media Session work best on the plain element.
       activeAudio = nativeAudio;
-      noteStreamProgress();
       initVisualizer();
       activeAudio.volume = document.getElementById('volumeSlider').value;
       activeAudio.src = st.url;
@@ -88,16 +93,16 @@
       const p = activeAudio.play();
       if (p && p.then) {
         p.then(() => {
-          // play() resolving only means playback was allowed to start;
-          // on iOS it can resolve (or stay pending) with no data and no
-          // sound. The 'playing' event is the only LIVE signal; until
-          // then status stays 連線中 and the watchdog retries if frozen.
-          if (generation !== streamGeneration) return;
+          if (generation !== streamGeneration || isUserPaused) return;
+          if (activeAudio.paused) return; // 'playing' event owns the LIVE state
+          setStatus('LIVE 直播中', 'ok', '');
+          document.getElementById('playPauseBtn').textContent = '⏸ 暫停';
+          startTitleMarquee(st.name);
           setupMediaSession(st);
         }).catch(err => {
           if (generation !== streamGeneration || isUserPaused) return;
           if (err && (err.name === 'AbortError' || err.name === 'NotAllowedError')) { handlePlayPromise(Promise.reject(err), generation); return; }
-          if (!useHls && typeof Hls !== 'undefined' && Hls.isSupported()) startStream(idx, true);
+          if (!useHls) tryHlsFallback(idx, generation);
           else handleStreamError('iOS 串流失敗');
         });
       }
@@ -106,8 +111,25 @@
     }
 
     activeAudio = audio;
-    noteStreamProgress();
     initVisualizer();
+
+    // HLS.js is loaded on demand (see loader.js): fetch it the first time an
+    // HLS station is played, then restart this station with it available.
+    // Note: recent Chrome claims native HLS via canPlayType, but its media
+    // stack sends Range requests that some servers (e.g. stream.pbs.gov.tw)
+    // answer with gzipped 206 responses Chrome cannot decode
+    // (ERR_CONTENT_DECODING_FAILED). Always prefer HLS.js off iOS.
+    if (useHls && typeof Hls === 'undefined') {
+      setStatus('連線中...', 'warn', '⏳ 載入 HLS 播放器...');
+      ensureHls().then(ok => {
+        if (generation !== streamGeneration || isUserPaused) return;
+        if (ok) startStream(idx, true, true);
+        else handleStreamError('HLS 播放器載入失敗');
+      });
+      setupMediaSession(st);
+      startIcyPolling(st, useHls);
+      return;
+    }
 
     if (useHls && typeof Hls !== 'undefined' && Hls.isSupported()) {
       hls = new Hls({
@@ -134,7 +156,7 @@
         p.catch(err => {
           if (generation !== streamGeneration || isUserPaused) return;
           if (err && (err.name === 'AbortError' || err.name === 'NotAllowedError')) { handlePlayPromise(Promise.reject(err), generation); return; }
-          if (!useHls && typeof Hls !== 'undefined' && Hls.isSupported()) startStream(idx, true);
+          if (!useHls) tryHlsFallback(idx, generation);
           else handleStreamError('串流失敗');
         });
       }
@@ -155,8 +177,6 @@
     if (!el) return;
     el.addEventListener('playing', () => {
       if (el !== activeAudio) return;
-      awaitingUserGesture = false;
-      streamLoadFailed = false;
       onStreamPlaying();
       setStatus('LIVE 直播中', 'ok', '');
       document.getElementById('playPauseBtn').textContent = '⏸ 暫停';
@@ -168,6 +188,12 @@
     });
     el.addEventListener('pause', () => {
       if (el !== activeAudio) return;
+      // Paused by the OS/interruption while our intent is still "playing":
+      // do not keep claiming LIVE. User pause / autoplay block set their
+      // own status before this fires, so only handle the unexpected case.
+      if (!isUserPaused && !awaitingUserPlay && !isSwitchingStream && currentStationIndex >= 0) {
+        setStatus('暫停中', 'warn', '⏸ 播放被系統暫停，等待恢復...');
+      }
       syncMediaSessionState();
     });
     el.addEventListener('waiting', () => { if (el === activeAudio) onStreamStall('waiting'); });
@@ -196,17 +222,23 @@
       if (stations.length) startStream(0);
       return;
     }
-    // Live radio: always restart the stream fresh. Resuming the same
-    // element can no-op on a stuck load (src set, readyState>0, yet no
-    // data ever arrives), which left 暫停→播放 unable to recover sound.
-    // startStream also resets retries and runs inside the tap gesture,
-    // so autoplay policy allows it.
-    startStream(currentStationIndex);
+    isUserPaused = false;
+    awaitingUserPlay = false;
+    resetReconnect(); // manual retry gets a fresh reconnect budget
+    // A live stream left paused is stale: restart it instead of resuming old buffer.
+    const stale = !activeAudio.getAttribute('src') && !hls || activeAudio.error || activeAudio.readyState === 0;
+    if (stale) { startStream(currentStationIndex); return; }
+    if (activeAudio === audio) initVisualizer();
+    setStatus('連線中...', 'warn', '⏳ 載入串流...');
+    document.getElementById('playPauseBtn').textContent = '⏸ 暫停';
+    armLoadWatchdog(streamGeneration);
+    handlePlayPromise(activeAudio.play(), streamGeneration);
+    syncMediaSessionState();
   }
   function pausePlayback() {
     isUserPaused = true;
-    awaitingUserGesture = false;
-    streamLoadFailed = false;
+    awaitingUserPlay = false;
+    clearLoadWatchdog();
     cancelReconnect();
     if (activeAudio) activeAudio.pause();
     setStatus('已暫停', '', '');
@@ -217,8 +249,8 @@
   function stopPlayback() {
     // Media Session "stop": fully stop the stream but keep the station selected.
     isUserPaused = true;
-    awaitingUserGesture = false;
-    streamLoadFailed = false;
+    awaitingUserPlay = false;
+    clearLoadWatchdog();
     cancelReconnect();
     streamGeneration++;
     isSwitchingStream = true;
@@ -231,7 +263,10 @@
   }
   function togglePlay() {
     if (currentStationIndex < 0 && stations.length > 0) return startStream(0);
-    if (activeAudio.paused || awaitingUserGesture || streamLoadFailed) resumePlayback();
+    // Decide by intent, not activeAudio.paused: while loading or waiting to
+    // reconnect the element is paused too, and a tap then must cancel the
+    // pending playback/reconnect, not start a second play attempt.
+    if (isUserPaused) resumePlayback();
     else pausePlayback();
   }
   function changeVolume(val) {

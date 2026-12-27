@@ -48,6 +48,13 @@
           const bar = document.getElementById('pwaUpdateBanner');
           if (bar) bar.classList.remove('hidden');
         }
+        // Long-lived sessions (car mode, PWA) also notice new versions:
+        // re-check every 30 min and whenever the page becomes visible.
+        const checkForUpdate = () => { reg.update().catch(() => {}); };
+        setInterval(checkForUpdate, 30 * 60 * 1000);
+        document.addEventListener('visibilitychange', () => {
+          if (!document.hidden) checkForUpdate();
+        });
         reg.addEventListener('updatefound', () => {
           const installing = reg.installing;
           if (!installing) return;
@@ -132,13 +139,13 @@
   })();
   // === 全自動版本號與更新時間同步器（日後更新只需改這兩行） ===
     // === 全自動版本號與更新時間同步器（日後更新只需改這兩行） ===
-  const APP_VERSION = 'v4.5';
-  const APP_BUILD_TIME = '2026-12-28';
+  const APP_VERSION = 'v5.1.6';
+  const APP_BUILD_TIME = '2026-12-24';
 
   (function syncAppVersionAndTimeUI() {
     const h1 = document.querySelector('h1');
     if (h1) {
-      h1.innerHTML = h1.innerHTML.replace(/v\d+\.\d+/i, APP_VERSION);
+      h1.innerHTML = h1.innerHTML.replace(/v\d+(\.\d+)+/i, APP_VERSION);
       let buildTag = document.getElementById('appBuildTimeTag');
       if (!buildTag) {
         buildTag = document.createElement('span');
@@ -148,8 +155,8 @@
       }
       buildTag.textContent = `(更新：${APP_BUILD_TIME})`;
     }
-    if (/v\d+\.\d+/i.test(document.title)) {
-      document.title = document.title.replace(/v\d+\.\d+/i, APP_VERSION);
+    if (/v\d+(\.\d+)+/i.test(document.title)) {
+      document.title = document.title.replace(/v\d+(\.\d+)+/i, APP_VERSION);
     }
   })();
 
@@ -162,8 +169,8 @@
         if (!v || !v.version) return;
         const label = 'v' + String(v.version).replace(/^v/i, '');
         const h1 = document.querySelector('h1');
-        if (h1) h1.innerHTML = h1.innerHTML.replace(/v\d+\.\d+/i, label);
-        if (/v\d+\.\d+/i.test(document.title)) document.title = document.title.replace(/v\d+\.\d+/i, label);
+        if (h1) h1.innerHTML = h1.innerHTML.replace(/v\d+(\.\d+)+/i, label);
+        if (/v\d+(\.\d+)+/i.test(document.title)) document.title = document.title.replace(/v\d+(\.\d+)+/i, label);
         const tag = document.getElementById('appBuildTimeTag');
         if (tag && v.buildTime) tag.textContent = `(更新：${v.buildTime})`;
       }).catch(() => {});

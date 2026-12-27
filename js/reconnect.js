@@ -18,9 +18,45 @@
   let hlsMediaRecoveries = 0;
   let lastProgressTime = -1;
   let lastProgressAt = 0;
-  let awaitingUserGesture = false; // play() blocked by autoplay policy: only a tap can recover
-  let streamLoadFailed = false;    // gave up reconnecting: play button must restart, not pause
   let stallWatchdogId = null;
+  // Loading watchdog: separate from the stall watchdog below. While a stream
+  // is still loading, the <audio> element reports paused=true, so the stall
+  // watchdog's "paused = user paused" exemption used to reset its progress
+  // clock forever and a stream stuck in loading never retried. This timer is
+  // armed on every startStream() and only cleared by a real 'playing' event,
+  // a user pause/stop, or an autoplay block: if playback has not started
+  // within 15s, reconnect.
+  const LOAD_TIMEOUT_MS = 15000;
+  let loadWatchdogTimer = null;
+  let awaitingUserPlay = false; // autoplay blocked: wait for the play button, never auto-retry
+
+  function clearLoadWatchdog() {
+    clearTimeout(loadWatchdogTimer);
+    loadWatchdogTimer = null;
+  }
+  function armLoadWatchdog(generation) {
+    clearLoadWatchdog();
+    loadWatchdogTimer = setTimeout(() => {
+      loadWatchdogTimer = null;
+      if (generation !== streamGeneration || isUserPaused || awaitingUserPlay) return;
+      if (currentStationIndex < 0) return;
+      scheduleReconnect('載入逾時 15 秒');
+    }, LOAD_TIMEOUT_MS);
+  }
+  // Autoplay was blocked (common on iOS when a reconnect/resume happens
+  // without a user gesture). Stop every rescue timer so we do not loop
+  // against the browser policy, and make badge/button/marquee agree:
+  // nothing is playing and the next action is pressing play.
+  function markAwaitingUserPlay() {
+    awaitingUserPlay = true;
+    isUserPaused = true;
+    clearLoadWatchdog();
+    cancelReconnect();
+    setStatus('等待播放', 'warn', '👆 瀏覽器阻擋自動播放，請按播放鍵');
+    stopTitleMarquee('👆 [請按播放]');
+    document.getElementById('playPauseBtn').textContent = '▶ 播放';
+    if (typeof syncMediaSessionState === 'function') syncMediaSessionState();
+  }
 
   function reconnectBackoffDelay(attempt) {
     const base = Math.min(30000, 1000 * Math.pow(2, Math.max(0, attempt - 1))); // 1s,2s,4s,... cap 30s
@@ -34,7 +70,6 @@
   }
   function resetReconnect() {
     retryCount = 0;
-    useNativeFallback = false; // one-shot per station attempt, not once per page lifetime
     hlsNetworkRecoveries = 0;
     hlsMediaRecoveries = 0;
     cancelReconnect();
@@ -44,6 +79,8 @@
     lastProgressAt = Date.now();
   }
   function onStreamPlaying() {
+    awaitingUserPlay = false;
+    clearLoadWatchdog();
     resetReconnect();
     noteStreamProgress();
   }
@@ -61,19 +98,20 @@
     setStatus('切換相容模式', 'warn', '🔄 啟用無 CORS 備援播放...');
     activeAudio.volume = document.getElementById('volumeSlider').value;
     activeAudio.src = stations[currentStationIndex].url;
-    noteStreamProgress();
     if (typeof setupMediaSession === 'function') setupMediaSession(stations[currentStationIndex]);
+    armLoadWatchdog(streamGeneration);
     const p = activeAudio.play();
     if (p && p.catch) p.catch(err => {
-      if (err && err.name === 'NotAllowedError' && typeof handlePlayPromise === 'function') {
-        handlePlayPromise(Promise.reject(err), streamGeneration);
-      } else handleStreamError('native-fallback');
+      if (err && err.name === 'AbortError') return;
+      if (err && err.name === 'NotAllowedError') { markAwaitingUserPlay(); return; }
+      handleStreamError('native-fallback');
     });
     return true;
   }
 
   function scheduleReconnect(reason) {
-    if (isUserPaused || currentStationIndex < 0) return;
+    if (isUserPaused || awaitingUserPlay || currentStationIndex < 0) return;
+    clearLoadWatchdog(); // the retry's startStream() re-arms it
     if (retryTimer) return; // already scheduled: no storm
     if (!navigator.onLine) {
       setStatus('離線等待中', 'err', '📴 網路離線，恢復後自動重連...');
@@ -82,11 +120,12 @@
     }
     if (retryCount === 3 && tryNativeFallback()) return;
     if (retryCount >= MAX_RETRIES) {
-      streamLoadFailed = true;
-      const btn = document.getElementById('playPauseBtn');
-      if (btn) btn.textContent = '▶ 播放';
+      // Give up cleanly: intent becomes "paused" so badge, button and the
+      // next tap (manual retry via resumePlayback) all agree.
+      isUserPaused = true;
       setStatus('連線失敗', 'err', '❌ 已達最大重連次數，請檢查網址或按播放手動重試');
       stopTitleMarquee('❌ [連線失敗]');
+      document.getElementById('playPauseBtn').textContent = '▶ 播放';
       if (typeof syncMediaSessionState === 'function') syncMediaSessionState();
       return;
     }
@@ -102,7 +141,7 @@
   }
 
   function handleStreamError(reason) {
-    if (isUserPaused || isSwitchingStream || currentStationIndex < 0) return;
+    if (isUserPaused || awaitingUserPlay || isSwitchingStream || currentStationIndex < 0) return;
     scheduleReconnect(reason || '串流錯誤');
   }
 
@@ -135,27 +174,24 @@
   }
 
   function onStreamStall(kind) {
-    if (isUserPaused || currentStationIndex < 0 || awaitingUserGesture || streamLoadFailed) return;
+    if (isUserPaused || currentStationIndex < 0) return;
     clearTimeout(stallDebounceTimer);
-    const check = () => {
-      stallDebounceTimer = null;
-      if (isUserPaused || !activeAudio || awaitingUserGesture || streamLoadFailed) return;
-      if (activeAudio.currentTime !== lastProgressTime) { noteStreamProgress(); return; }
-      // currentTime has not advanced: dead stream once past the grace period.
-      // Recheck until then instead of firing once early and never again
-      // (the old one-shot check was the "stuck on 載入中 forever" path).
-      if (Date.now() - lastProgressAt > 12000) { scheduleReconnect('卡頓逾時'); return; }
+    stallDebounceTimer = setTimeout(() => {
+      if (isUserPaused || !activeAudio) return;
+      if (activeAudio.paused) return; // pause path owns this state
       setStatus('緩衝中', 'warn', kind === 'stalled' ? '⚠️ 串流停滯，監測恢復中...' : '⏳ 網路緩衝中...');
-      stallDebounceTimer = setTimeout(check, 4000);
-    };
-    stallDebounceTimer = setTimeout(check, 2500);
+      // If currentTime has not advanced for 12s, treat as a dead stream.
+      if (Date.now() - lastProgressAt > 12000) scheduleReconnect('卡頓逾時');
+    }, 2500);
   }
 
   function startStallWatchdog() {
     if (stallWatchdogId) return;
     noteStreamProgress();
     stallWatchdogId = setInterval(() => {
-      if (isUserPaused || currentStationIndex < 0 || !activeAudio || awaitingUserGesture || streamLoadFailed) {
+      // Paused here means either user pause / autoplay block (both own the
+      // state) or still loading, which the load watchdog above covers.
+      if (isUserPaused || awaitingUserPlay || currentStationIndex < 0 || !activeAudio || activeAudio.paused) {
         noteStreamProgress();
         return;
       }
@@ -163,11 +199,8 @@
         noteStreamProgress();
         return;
       }
-      // currentTime frozen while supposedly loading/playing. Do not exempt
-      // paused=true (iOS keeps paused=true while a play() is pending) or
-      // readyState>=3 (iOS HLS can report data yet never advance): both
-      // used to leave the page on 載入中 with no sound and no retry.
-      if (Date.now() - lastProgressAt > 15000) {
+      // currentTime frozen while supposedly playing
+      if (Date.now() - lastProgressAt > 15000 && activeAudio.readyState < 3) {
         lastProgressAt = Date.now(); // avoid re-firing every tick while reconnect is pending
         scheduleReconnect('播放凍結');
       }
@@ -176,28 +209,28 @@
   startStallWatchdog();
 
   window.addEventListener('online', () => {
-    if (isUserPaused || currentStationIndex < 0) return;
+    if (isUserPaused || awaitingUserPlay || currentStationIndex < 0) return;
     cancelReconnect();
     retryCount = Math.max(0, retryCount - 1);
     setStatus('網路已恢復', 'warn', '🔄 正在自動重連電臺...');
     startStream(currentStationIndex, false, true);
   });
   window.addEventListener('offline', () => {
-    if (isUserPaused || currentStationIndex < 0) return;
+    if (isUserPaused || awaitingUserPlay || currentStationIndex < 0) return;
     cancelReconnect();
     setStatus('離線等待中', 'err', '📴 網路離線，恢復後自動重連...');
   });
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState !== 'visible') return;
     if (typeof syncMediaSessionState === 'function') syncMediaSessionState();
-    if (isUserPaused || currentStationIndex < 0 || !activeAudio || awaitingUserGesture) return;
+    if (isUserPaused || awaitingUserPlay || currentStationIndex < 0 || !activeAudio) return;
     // Returning to foreground: if the OS paused us or the stream froze in background, recover.
     if (activeAudio.paused) {
+      armLoadWatchdog(streamGeneration);
       const p = activeAudio.play();
       if (p && p.catch) p.catch(err => {
-        if (err && err.name === 'NotAllowedError' && typeof handlePlayPromise === 'function') {
-          handlePlayPromise(Promise.reject(err), streamGeneration);
-        } else scheduleReconnect('回前景恢復');
+        if (err && err.name === 'NotAllowedError') markAwaitingUserPlay();
+        else if (!err || err.name !== 'AbortError') scheduleReconnect('回前景恢復');
       });
     } else if (Date.now() - lastProgressAt > 20000 && activeAudio.currentTime === lastProgressTime) {
       scheduleReconnect('背景凍結');

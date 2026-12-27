@@ -54,7 +54,7 @@
   function registerMediaSessionHandlers() {
     if (!('mediaSession' in navigator)) return;
     setMediaAction('play', () => { if (typeof resumePlayback === 'function') resumePlayback(); });
-    setMediaAction('pause', () => { if (activeAudio && !activeAudio.paused) togglePlay(); });
+    setMediaAction('pause', () => { if (!isUserPaused) togglePlay(); });
     setMediaAction('stop', () => { if (typeof stopPlayback === 'function') stopPlayback(); });
     setMediaAction('previoustrack', () => prevStation());
     setMediaAction('nexttrack', () => nextStation());
