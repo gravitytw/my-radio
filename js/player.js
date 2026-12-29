@@ -34,10 +34,12 @@
     });
   }
 
-  function startStream(idx, forceHls = false, isRetry = false) {
+  function startStream(idx, forceHls = false, isRetry = false, streamUrl = '', isFailover = false) {
     if (!stations[idx]) return;
     cancelReconnect();
     if (!isRetry) resetReconnect();
+    if (!isRetry && !isFailover) resetFailoverChain(idx); // manual tap = fresh chain
+    if (isFailover) failoverVisited.add(idx);
     const generation = ++streamGeneration;
     isUserPaused = false;
     awaitingUserGesture = false;
@@ -45,6 +47,7 @@
     document.getElementById('playPauseBtn').textContent = '⏸ 暫停';
     currentStationIndex = idx;
     const st = stations[idx];
+    activeStreamUrl = streamUrl || stationStreamUrls(st)[failoverUrlIndex] || st.url;
 
     const savedStEq = stationEqMap[st.url];
     if (savedStEq) {
@@ -58,7 +61,7 @@
     document.getElementById('nowPlayingTitle').textContent = st.name;
     const qBtn = document.getElementById('toggleQuickGridBtn');
     if (qBtn) qBtn.classList.remove('btn-idle-guide');
-    if (!isRetry) speakStationName(st.name);
+    if (!isRetry && !isFailover) speakStationName(st.name);
     if (st.note) document.getElementById('icyMetadata').textContent = `📝 節目備忘：${st.note}`;
     setStatus('連線中...', 'warn', '⏳ 載入串流...');
     stopTitleMarquee('⏳ [連線中]');
@@ -75,7 +78,7 @@
     noteStreamProgress();
 
     const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-    const useHls = forceHls || st.isHls || st.url.toLowerCase().includes('.m3u8');
+    const useHls = forceHls || activeStreamUrl.toLowerCase().includes('.m3u8') || (!streamUrl && st.isHls);
 
     if (isIOS) {
       // iOS Safari: native HLS + Media Session work best on the plain element.
@@ -83,7 +86,7 @@
       noteStreamProgress();
       initVisualizer();
       activeAudio.volume = document.getElementById('volumeSlider').value;
-      activeAudio.src = st.url;
+      activeAudio.src = activeStreamUrl;
       setupMediaSession(st);
       const p = activeAudio.play();
       if (p && p.then) {
@@ -97,11 +100,11 @@
         }).catch(err => {
           if (generation !== streamGeneration || isUserPaused) return;
           if (err && (err.name === 'AbortError' || err.name === 'NotAllowedError')) { handlePlayPromise(Promise.reject(err), generation); return; }
-          if (!useHls && typeof Hls !== 'undefined' && Hls.isSupported()) startStream(idx, true);
+          if (!useHls && typeof Hls !== 'undefined' && Hls.isSupported()) startStream(idx, true, true, activeStreamUrl, failoverInProgress);
           else handleStreamError('iOS 串流失敗');
         });
       }
-      startIcyPolling(st, useHls);
+      startIcyPolling({ ...st, url: activeStreamUrl }, useHls);
       return;
     }
 
@@ -121,27 +124,27 @@
         fragLoadingMaxRetry: 3
       });
       const hlsInstance = hls;
-      hls.loadSource(st.url);
+      hls.loadSource(activeStreamUrl);
       hls.attachMedia(audio);
       hls.on(Hls.Events.MANIFEST_PARSED, () => {
         if (generation === streamGeneration && !isUserPaused) handlePlayPromise(audio.play(), generation);
       });
       hls.on(Hls.Events.ERROR, (event, data) => handleHlsFatalError(data, hlsInstance, generation));
     } else {
-      audio.src = st.url;
+      audio.src = activeStreamUrl;
       const p = audio.play();
       if (p && p.catch) {
         p.catch(err => {
           if (generation !== streamGeneration || isUserPaused) return;
           if (err && (err.name === 'AbortError' || err.name === 'NotAllowedError')) { handlePlayPromise(Promise.reject(err), generation); return; }
-          if (!useHls && typeof Hls !== 'undefined' && Hls.isSupported()) startStream(idx, true);
+          if (!useHls && typeof Hls !== 'undefined' && Hls.isSupported()) startStream(idx, true, true, activeStreamUrl, failoverInProgress);
           else handleStreamError('串流失敗');
         });
       }
     }
 
     setupMediaSession(st);
-    startIcyPolling(st, useHls);
+    startIcyPolling({ ...st, url: activeStreamUrl }, useHls);
   }
 
   function setStatus(badgeText, type, spinnerText = '') {

@@ -2,7 +2,9 @@
   (function restoreLastSession() {
     applyEqPreset(currentEqPreset);
     if (localStorage.getItem('roy_quick_grid_open') === '1') {
-      toggleQuickGrid(true);
+      toggleQuickGrid(true); // restores wall as the single open view
+    } else if (typeof syncStationViewButtons === 'function') {
+      syncStationViewButtons(); // default: 全部清單 highlighted
     }
     const savedVol = localStorage.getItem('roy_saved_volume');
     if (savedVol !== null) {
@@ -134,8 +136,8 @@
   })();
   // === 全自動版本號與更新時間同步器（日後更新只需改這兩行） ===
     // === 全自動版本號與更新時間同步器（日後更新只需改這兩行） ===
-  const APP_VERSION = 'v6.0';
-  const APP_BUILD_TIME = '2026-12-28';
+  const APP_VERSION = 'v6.2';
+  const APP_BUILD_TIME = '2026-12-29';
 
   (function syncAppVersionAndTimeUI() {
     const h1 = document.querySelector('h1');

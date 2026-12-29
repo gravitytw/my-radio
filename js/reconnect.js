@@ -21,6 +21,54 @@
   let awaitingUserGesture = false; // play() blocked by autoplay policy: only a tap can recover
   let streamLoadFailed = false;    // gave up reconnecting: play button must restart, not pause
   let stallWatchdogId = null;
+  // v6.2 stream failover chain: retry current URL -> station backup URL(s)
+  // -> next unvisited station. Bounded by visited set (never loops forever);
+  // a successful 'playing' or a manual station tap resets the chain.
+  let activeStreamUrl = '';
+  let failoverVisited = new Set();
+  let failoverUrlIndex = 0; // 0 = primary, 1.. = backupUrl/backupUrls
+  let failoverInProgress = false;
+
+  function stationStreamUrls(st) {
+    if (!st) return [];
+    const raw = [st.url, st.backupUrl, ...(Array.isArray(st.backupUrls) ? st.backupUrls : [])];
+    return [...new Set(raw.map(u => String(u || '').trim()).filter(u => /^https?:\/\//i.test(u)))];
+  }
+  function resetFailoverChain(idx) {
+    failoverVisited = new Set(typeof idx === 'number' && idx >= 0 ? [idx] : []);
+    failoverUrlIndex = 0;
+    failoverInProgress = false;
+  }
+  function hasNextBackupUrl() {
+    const st = stations[currentStationIndex];
+    return !!st && failoverUrlIndex + 1 < stationStreamUrls(st).length;
+  }
+  function tryStreamFailover(reason) {
+    if (isUserPaused || currentStationIndex < 0 || !stations.length) return false;
+    if (!navigator.onLine) return false; // offline: wait for 'online', don't burn stations
+    const st = stations[currentStationIndex];
+    const urls = stationStreamUrls(st);
+    if (failoverUrlIndex + 1 < urls.length) {
+      failoverUrlIndex++;
+      failoverInProgress = true;
+      setStatus('切換備用串流', 'warn', `🔀 主串流失效，改用備用網址 ${failoverUrlIndex}/${urls.length - 1}...`);
+      stopTitleMarquee('🔀 [備用串流]');
+      startStream(currentStationIndex, false, false, urls[failoverUrlIndex], true);
+      return true;
+    }
+    for (let step = 1; step < stations.length; step++) {
+      const candidate = (currentStationIndex + step) % stations.length;
+      if (failoverVisited.has(candidate)) continue;
+      failoverVisited.add(candidate);
+      failoverUrlIndex = 0;
+      failoverInProgress = true;
+      setStatus('自動切換電臺', 'warn', `⏭️ ${st ? st.name : '目前電臺'} 無法播放，改播下一台：${stations[candidate].name}`);
+      stopTitleMarquee('⏭️ [自動下一台]');
+      startStream(candidate, false, false, '', true);
+      return true;
+    }
+    return false; // every station already tried in this chain
+  }
 
   function reconnectBackoffDelay(attempt) {
     const base = Math.min(30000, 1000 * Math.pow(2, Math.max(0, attempt - 1))); // 1s,2s,4s,... cap 30s
@@ -45,6 +93,10 @@
   }
   function onStreamPlaying() {
     resetReconnect();
+    // Success ends the chain; keep failoverUrlIndex/activeStreamUrl so a
+    // later drop retries the URL that actually worked, then fails over onward.
+    failoverVisited = new Set(currentStationIndex >= 0 ? [currentStationIndex] : []);
+    failoverInProgress = false;
     noteStreamProgress();
   }
 
@@ -60,7 +112,7 @@
     isVisSimulated = true;
     setStatus('切換相容模式', 'warn', '🔄 啟用無 CORS 備援播放...');
     activeAudio.volume = document.getElementById('volumeSlider').value;
-    activeAudio.src = stations[currentStationIndex].url;
+    activeAudio.src = activeStreamUrl || stations[currentStationIndex].url;
     noteStreamProgress();
     if (typeof setupMediaSession === 'function') setupMediaSession(stations[currentStationIndex]);
     const p = activeAudio.play();
@@ -81,11 +133,17 @@
       return; // 'online' handler resumes
     }
     if (retryCount === 3 && tryNativeFallback()) return;
+    // After a few retries, fail over instead of waiting out all 8:
+    // backup URL first; stations reached by failover also move on quickly.
+    if (retryCount >= 3 && (hasNextBackupUrl() || failoverInProgress)) {
+      if (tryStreamFailover(reason)) return;
+    }
     if (retryCount >= MAX_RETRIES) {
+      if (tryStreamFailover(reason)) return;
       streamLoadFailed = true;
       const btn = document.getElementById('playPauseBtn');
       if (btn) btn.textContent = '▶ 播放';
-      setStatus('連線失敗', 'err', '❌ 已達最大重連次數，請檢查網址或按播放手動重試');
+      setStatus('連線失敗', 'err', '❌ 重連、備用網址與下一台都已嘗試，請檢查網路或按播放手動重試');
       stopTitleMarquee('❌ [連線失敗]');
       if (typeof syncMediaSessionState === 'function') syncMediaSessionState();
       return;
@@ -97,7 +155,7 @@
     stopTitleMarquee(`🔄 [重連 ${retryCount}/${MAX_RETRIES}]`);
     retryTimer = setTimeout(() => {
       retryTimer = null;
-      if (!isUserPaused && currentStationIndex >= 0) startStream(currentStationIndex, false, true);
+      if (!isUserPaused && currentStationIndex >= 0) startStream(currentStationIndex, false, true, activeStreamUrl, failoverInProgress);
     }, delay);
   }
 
@@ -180,7 +238,7 @@
     cancelReconnect();
     retryCount = Math.max(0, retryCount - 1);
     setStatus('網路已恢復', 'warn', '🔄 正在自動重連電臺...');
-    startStream(currentStationIndex, false, true);
+    startStream(currentStationIndex, false, true, activeStreamUrl, failoverInProgress);
   });
   window.addEventListener('offline', () => {
     if (isUserPaused || currentStationIndex < 0) return;

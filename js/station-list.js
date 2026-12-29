@@ -12,28 +12,65 @@
     }).join('');
   }
 
-  function setFilter(filter, btnEl) {
-    currentFilter = filter;
-    document.querySelectorAll('.tab-btn, .car-filter-btn').forEach(b => b.classList.remove('active'));
-    if (btnEl) btnEl.classList.add('active');
+  // v6.2: 播放紀錄 / 快捷選台牆 / 全部清單 / 我的最愛 / 預設電臺庫
+  // share ONE view state. Only the open view's button(s) are highlighted
+  // (全部/最愛 exist in both normal tabs and car controls, so both copies
+  // sync); tapping the open view again closes it and restores the button's
+  // original colour; tapping another view switches highlight + content.
+  function syncStationViewButtons() {
+    document.querySelectorAll('[data-view]').forEach(b => {
+      const isOpen = b.dataset.view === currentView;
+      b.classList.toggle('active', isOpen);
+      b.setAttribute('aria-pressed', isOpen ? 'true' : 'false');
+    });
+    const quickBtn = document.getElementById('toggleQuickGridBtn');
+    if (quickBtn) quickBtn.textContent = currentView === 'quick' ? '⚡ 快捷選台牆 ▲' : '⚡ 快捷選台牆 ▼';
+    if (document.body) document.body.dataset.stationView = currentView;
+  }
+
+  function setStationView(view, btnEl, forceState) {
+    const valid = ['all', 'fav', 'history', 'presets', 'quick', 'closed'];
+    if (!valid.includes(view)) view = 'all';
+    // forceState true = open even if already open (restore / status tap);
+    // forceState false = close only if this view is the open one.
+    if (forceState === false) {
+      if (currentView !== view) { syncStationViewButtons(); if (btnEl) btnEl.blur(); return currentView; }
+      view = 'closed';
+    } else if (forceState !== true && currentView === view && view !== 'closed') {
+      view = 'closed';
+    }
+    currentView = view;
+    currentFilter = view;
 
     const selectBox = document.getElementById('selectModeBox');
     const listBox = document.getElementById('listViewBox');
+    const quickGrid = document.getElementById('quickStationGrid');
+    if (quickGrid) quickGrid.classList.toggle('hidden', view !== 'quick');
+    try { localStorage.setItem('roy_quick_grid_open', view === 'quick' ? '1' : '0'); } catch (e) {}
 
-    if (filter === 'all' || filter === 'fav') {
-      selectBox.classList.remove('hidden');
-      listBox.classList.add('hidden');
+    if (view === 'all' || view === 'fav' || view === 'quick') {
+      if (selectBox) selectBox.classList.remove('hidden');
+      if (listBox) listBox.classList.add('hidden');
       renderDropdown();
-    } else {
-      selectBox.classList.add('hidden');
-      listBox.classList.remove('hidden');
-      if (filter === 'history') renderHistory();
-      if (filter === 'presets') renderPresets();
+    } else if (view === 'history' || view === 'presets') {
+      if (selectBox) selectBox.classList.add('hidden');
+      if (listBox) listBox.classList.remove('hidden');
+      if (view === 'history') renderHistory(); else renderPresets();
+    } else { // closed: no view open, no button highlighted
+      if (selectBox) selectBox.classList.add('hidden');
+      if (listBox) listBox.classList.add('hidden');
     }
+    syncStationViewButtons();
+    if (btnEl && typeof btnEl.blur === 'function') btnEl.blur(); // no stuck touch :focus/:hover colour
+    return currentView;
+  }
+
+  function setFilter(filter, btnEl) {
+    return setStationView(filter, btnEl);
   }
 
   function applySearchFilter() {
-    if (currentFilter === 'all' || currentFilter === 'fav') renderDropdown();
+    if (currentFilter === 'all' || currentFilter === 'fav' || currentFilter === 'quick') renderDropdown();
     else if (currentFilter === 'history') renderHistory();
     else if (currentFilter === 'presets') renderPresets();
   }

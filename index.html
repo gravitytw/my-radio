@@ -11,9 +11,9 @@
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/png" href="./icon-512.png" />
   <link rel="apple-touch-icon" href="./icon-512.png" />
-  <title>Roy的網路廣播播放器 // CYBER HUD v6.0</title>
-  <script src="./js/loader.js?v=6.0"></script>
-  <link rel="stylesheet" href="./css/style.css?v=6.0" />
+  <title>Roy的網路廣播播放器 // CYBER HUD v6.2</title>
+  <script src="./js/loader.js?v=6.2"></script>
+  <link rel="stylesheet" href="./css/style.css?v=6.2" />
 </head>
 <body>
 <div class="container">
@@ -24,7 +24,7 @@
 
   <div class="hud-box top-bar">
     <div>
-      <h1>⚡ Roy's Radio player <small style="font-size:0.55em;color:#00ff9d;">// CYBER HUD v6.0</small></h1>
+      <h1>⚡ Roy's Radio player <small style="font-size:0.55em;color:#00ff9d;">// CYBER HUD v6.2</small></h1>
       <div class="clock" id="clockDisplay">📅 載入時間中...</div>
     </div>
     <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
@@ -112,11 +112,11 @@
             </select>
             <span id="sleepCountdown" style="color:var(--accent-yellow);font-size:0.85rem;font-weight:bold;text-align:center;"></span>
           </div>
-          <button type="button" class="tab-btn sub-btn" onclick="setFilter('history', this)">🕒 播放紀錄</button>
-          <button type="button" id="toggleQuickGridBtn" class="btn-mini btn-idle-guide sub-btn" onclick="toggleQuickGrid()">⚡ 快捷選台牆 ▼</button>
+          <button type="button" class="tab-btn sub-btn view-btn" data-view="history" aria-pressed="false" onclick="setFilter('history', this)">🕒 播放紀錄</button>
+          <button type="button" id="toggleQuickGridBtn" class="btn-mini sub-btn view-btn" data-view="quick" aria-pressed="false" onclick="toggleQuickGrid()">⚡ 快捷選台牆 ▼</button>
           <button type="button" onclick="toggleMute()" id="muteBtn" class="sub-btn" title="靜音 (M)">🔊</button>
-          <button type="button" id="carAllBtn" class="sub-btn car-filter-btn active" onclick="setFilter('all', this)" title="顯示全部電臺清單">📻 全部清單</button>
-          <button type="button" id="carFavBtn" class="sub-btn car-filter-btn" onclick="setFilter('fav', this)" title="只顯示我的最愛電臺">⭐ 我的最愛</button>
+          <button type="button" id="carAllBtn" class="sub-btn car-filter-btn view-btn active" data-view="all" aria-pressed="true" onclick="setFilter('all', this)" title="顯示全部電臺清單">📻 全部清單</button>
+          <button type="button" id="carFavBtn" class="sub-btn car-filter-btn view-btn" data-view="fav" aria-pressed="false" onclick="setFilter('fav', this)" title="只顯示我的最愛電臺">⭐ 我的最愛</button>
         </div>
       </div>
       </div>
@@ -146,9 +146,9 @@
       <div id="recentStrip" class="recent-strip hidden"></div>
 
       <div class="tabs">
-        <button class="tab-btn active" onclick="setFilter('all', this)">📻 全部清單</button>
-        <button class="tab-btn" onclick="setFilter('fav', this)">⭐ 我的最愛</button>
-        <button class="tab-btn btn-green" onclick="setFilter('presets', this)">📦 預設電臺庫</button>
+        <button type="button" class="tab-btn view-btn active" data-view="all" aria-pressed="true" onclick="setFilter('all', this)">📻 全部清單</button>
+        <button type="button" class="tab-btn view-btn" data-view="fav" aria-pressed="false" onclick="setFilter('fav', this)">⭐ 我的最愛</button>
+        <button type="button" class="tab-btn btn-green view-btn" data-view="presets" aria-pressed="false" onclick="setFilter('presets', this)">📦 預設電臺庫</button>
       </div>
 
       <div class="filter-toolbar">
@@ -203,6 +203,7 @@
         <input type="hidden" id="editIndex" value="-1" />
         <input type="text" id="stationName" placeholder="電臺名稱 (例如：警廣全國治安交通網)" />
         <input type="text" id="stationUrl" placeholder="串流網址 (URL，系統將自動偵測 .m3u8 格式)" />
+        <input type="text" id="stationBackupUrl" placeholder="備用串流網址 (選填，主串流失效時自動切換)" />
         <select id="stationCategory">
           <option value="綜合">分類：綜合</option>
           <option value="新聞交通">分類：新聞交通</option>
@@ -217,9 +218,9 @@
           <button type="button" class="btn-pink" onclick="cancelEdit()">取消修改</button>
         </div>
 
-        <h3>📂 批次匯入 / 匯出電臺清單（支援 .json 與 .m3u）</h3>
+        <h3>📂 批次匯入 / 匯出電臺清單（JSON 備份含順序、收藏與備用網址；也支援舊版 JSON 與 .m3u）</h3>
         <div class="controls-row">
-          <button type="button" class="btn-green" onclick="exportStationsJSON()">📤 匯出 JSON 備份</button>
+          <button type="button" class="btn-green" onclick="exportStationsJSON()">📤 匯出完整 JSON 備份</button>
           <button type="button" onclick="document.getElementById('importFileInput').click()">📥 匯入 JSON / M3U 清單</button>
           <input type="file" id="importFileInput" accept=".json,.m3u,.m3u8" class="hidden" onchange="handleImportFile(event)" />
         </div>
@@ -327,18 +328,18 @@
     </div>
   </div>
 </div>
-  <script src="./js/firebase.js?v=6.0"></script>
-  <script src="./js/app.js?v=6.0"></script>
-  <script src="./js/stations.js?v=6.0"></script>
-  <script src="./js/audio-eq.js?v=6.0"></script>
-  <script src="./js/auth-cloud.js?v=6.0"></script>
-  <script src="./js/station-list.js?v=6.0"></script>
-  <script src="./js/reconnect.js?v=6.0"></script>
-  <script src="./js/media-session.js?v=6.0"></script>
-  <script src="./js/player.js?v=6.0"></script>
-  <script src="./js/sleep-icy.js?v=6.0"></script>
-  <script src="./js/recording.js?v=6.0"></script>
-  <script src="./js/manage.js?v=6.0"></script>
-  <script src="./js/app-init.js?v=6.0"></script>
+  <script src="./js/firebase.js?v=6.2"></script>
+  <script src="./js/app.js?v=6.2"></script>
+  <script src="./js/stations.js?v=6.2"></script>
+  <script src="./js/audio-eq.js?v=6.2"></script>
+  <script src="./js/auth-cloud.js?v=6.2"></script>
+  <script src="./js/station-list.js?v=6.2"></script>
+  <script src="./js/reconnect.js?v=6.2"></script>
+  <script src="./js/media-session.js?v=6.2"></script>
+  <script src="./js/player.js?v=6.2"></script>
+  <script src="./js/sleep-icy.js?v=6.2"></script>
+  <script src="./js/recording.js?v=6.2"></script>
+  <script src="./js/manage.js?v=6.2"></script>
+  <script src="./js/app-init.js?v=6.2"></script>
 </body>
 </html>

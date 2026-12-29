@@ -1,6 +1,6 @@
 // Preset stations, shared state, wake lock, audio elements.
   const _H = "https://";
-  const _R = _H + "stream.rcs.revma.com/";
+  const _R = _H + "https://ihrhls.com";
   const _P = _H + "stream.pbs.gov.tw/live/";
   const PRESET_STATIONS = [
     { name: "🔵中廣流行網(I like radio)", url: _R + "aw9uqyxy2tzuv", category: "音樂" },
@@ -18,17 +18,10 @@
   let favorites = [];
   let playHistory = [];
   let currentFilter = 'all';
+  let currentView = 'all'; // all | fav | history | presets | quick | closed (single open view)
   let currentStationIndex = -1;
   let hls = null;
   let stationHealthMap = {};
-  // Restore last health-check results (kept for 7 days) so 🔴 markers persist.
-  try {
-    const savedHealth = JSON.parse(localStorage.getItem('roy_station_health') || '{}');
-    const weekAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
-    Object.entries(savedHealth).forEach(([url, v]) => {
-      if (v && v.at > weekAgo && (v.status === 'ok' || v.status === 'fail')) stationHealthMap[url] = v.status;
-    });
-  } catch (e) {}
 
 
   let mediaRecorder = null;
@@ -73,7 +66,7 @@
 
   let icyTimer = null;
   let titleMarqueeTimer = null;
-  const DEFAULT_PAGE_TITLE = "Roy's 雲端網路廣播播放器 // CYBER HUD v5.1.6";
+  const DEFAULT_PAGE_TITLE = "Roy's 雲端網路廣播播放器 // CYBER HUD v4.4";
 
   const audio = document.getElementById('audioPlayer');
   const nativeAudio = document.getElementById('nativeAudioPlayer');

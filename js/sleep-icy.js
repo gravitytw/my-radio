@@ -107,7 +107,7 @@
 
   async function fetchIcyMetadata(url) {
     const icyEl = document.getElementById('icyMetadata');
-    const stillCurrent = () => currentStationIndex >= 0 && stations[currentStationIndex] && stations[currentStationIndex].url === url;
+    const stillCurrent = () => currentStationIndex >= 0 && stations[currentStationIndex] && (activeStreamUrl === url || stations[currentStationIndex].url === url);
     const setIcy = (text) => { if (stillCurrent()) icyEl.textContent = text; };
     try {
       const controller = new AbortController();

@@ -22,17 +22,13 @@
   });
 
   function toggleQuickGrid(forceState) {
-    const grid = document.getElementById('quickStationGrid');
+    // Same single-view state as 播放紀錄/全部/最愛/預設庫: opening the wall
+    // highlights only this button; tapping again closes it (colour restored).
     const btn = document.getElementById('toggleQuickGridBtn');
-    if (!grid || !btn) return;
-    if (typeof forceState === 'boolean') {
-      grid.classList.toggle('hidden', !forceState);
-    } else {
-      grid.classList.toggle('hidden');
+    if (typeof setStationView === 'function') {
+      return setStationView('quick', btn, typeof forceState === 'boolean' ? forceState : undefined);
     }
-    const isHidden = grid.classList.contains('hidden');
-    localStorage.setItem('roy_quick_grid_open', isHidden ? '0' : '1');
-    btn.textContent = isHidden ? '⚡ 快捷選台牆 ▼' : '⚡ 快捷選台牆 ▲';
+    return undefined;
   }
 
   function toggleAdminPanel() {
@@ -50,7 +46,7 @@
     isManageGrouped = !isManageGrouped;
     localStorage.setItem('roy_manage_grouped', isManageGrouped ? '1' : '0');
     const btn = document.getElementById('toggleGroupViewBtn');
-    if (btn) btn.textContent = isManageGrouped ? '📋 切換為全部平鋪（可拖曳排序）' : '📂 依分類折疊檢視';
+    if (btn) btn.textContent = isManageGrouped ? '📋 切換為全部平鋪' : '📂 依分類折疊檢視';
     renderAllLists();
   }
 
@@ -69,8 +65,10 @@
     else if (health === 'fail') healthBadge = '<span style="color:var(--accent-pink);font-size:0.78rem;margin-left:6px;">🔴 疑似失效</span>';
 
     const noteHtml = st.note ? `<div style="font-size:0.76rem;color:var(--accent-yellow);margin-top:2px;">📝 ${escapeHTML(st.note)}</div>` : '';
-    const dragAttr = isManageGrouped ? '' : `draggable="true" data-idx="${idx}" ondragstart="onDragStart(event, ${idx})" ondragover="onDragOver(event)" ondragleave="onDragLeave(event)" ondrop="onDropStation(event, ${idx})" ondragend="onDragEnd(event)"`;
-    const handleHtml = isManageGrouped ? '' : `<span class="drag-handle" ontouchstart="onTouchDragStart(event, ${idx})" title="按住上下拖曳排序">⠿</span>`;
+    // v6.1: drag reorder stays enabled in grouped view too (previously dragAttr/handle
+    // were omitted when isManageGrouped, so the list could not be dragged at all).
+    const dragAttr = `draggable="true" data-idx="${idx}" ondragstart="onDragStart(event, ${idx})" ondragover="onDragOver(event)" ondragleave="onDragLeave(event)" ondrop="onDropStation(event, ${idx})" ondragend="onDragEnd(event)"`;
+    const handleHtml = `<span class="drag-handle" ontouchstart="onTouchDragStart(event, ${idx})" title="按住上下拖曳排序">⠿</span>`;
 
     return `
       <div class="station-item" ${dragAttr} style="flex-wrap:wrap;">
@@ -94,7 +92,7 @@
     applySearchFilter();
     const manageBox = document.getElementById('manageStationList');
     const toggleBtn = document.getElementById('toggleGroupViewBtn');
-    if (toggleBtn) toggleBtn.textContent = isManageGrouped ? '📋 切換為全部平鋪（可拖曳排序）' : '📂 依分類折疊檢視';
+    if (toggleBtn) toggleBtn.textContent = isManageGrouped ? '📋 切換為全部平鋪' : '📂 依分類折疊檢視';
 
     if (!isManageGrouped) {
       manageBox.innerHTML = stations.map((st, idx) => buildManageItemHTML(st, idx)).join('');
@@ -135,7 +133,7 @@
 function onDragStart(e, idx) {
  dragSrcIndex = idx;
  e.currentTarget.classList.add('dragging');
- if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move';
+ if (e.dataTransfer) { e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', String(idx)); } catch (_) {} }
 }
 
 function onDragOver(e) {
@@ -187,6 +185,7 @@ function onTouchDragStart(e, idx) {
  const onTouchEnd = async () => {
    document.removeEventListener('touchmove', onTouchMove);
    document.removeEventListener('touchend', onTouchEnd);
+   document.removeEventListener('touchcancel', onTouchEnd);
    startItem.classList.remove('dragging');
    if (currentOverItem) {
      currentOverItem.classList.remove('drag-over');
@@ -197,6 +196,7 @@ function onTouchDragStart(e, idx) {
 
  document.addEventListener('touchmove', onTouchMove, { passive: false });
  document.addEventListener('touchend', onTouchEnd);
+ document.addEventListener('touchcancel', onTouchEnd);
 }
 
   async function moveStation(idx, dir) {
@@ -315,11 +315,17 @@ function onTouchDragStart(e, idx) {
   async function saveStation() {
     const name = document.getElementById('stationName').value.trim();
     const url = document.getElementById('stationUrl').value.trim();
+    const backupUrl = document.getElementById('stationBackupUrl')?.value.trim() || '';
+    const note = document.getElementById('stationNote')?.value.trim() || '';
     const category = document.getElementById('stationCategory').value;
     const editIdx = parseInt(document.getElementById('editIndex').value, 10);
     if (!name || !url) return alert('請填寫電臺名稱與串流網址！');
+    if (backupUrl && !/^https?:\/\//i.test(backupUrl)) return alert('備用串流網址需以 http:// 或 https:// 開頭！');
 
     const item = { name, url, category, isHls: url.toLowerCase().includes('.m3u8') };
+    if (backupUrl && backupUrl !== url) item.backupUrl = backupUrl;
+    if (note) item.note = note;
+    if (editIdx >= 0 && Array.isArray(stations[editIdx]?.backupUrls)) item.backupUrls = stations[editIdx].backupUrls;
     if (editIdx >= 0) stations[editIdx] = item;
     else stations.push(item);
 
@@ -333,6 +339,10 @@ function onTouchDragStart(e, idx) {
     document.getElementById('editIndex').value = idx;
     document.getElementById('stationName').value = st.name;
     document.getElementById('stationUrl').value = st.url;
+    const backupInput = document.getElementById('stationBackupUrl');
+    if (backupInput) backupInput.value = st.backupUrl || (Array.isArray(st.backupUrls) ? st.backupUrls[0] || '' : '');
+    const noteInput = document.getElementById('stationNote');
+    if (noteInput) noteInput.value = st.note || '';
     document.getElementById('stationCategory').value = st.category || '綜合';
   }
 
@@ -340,6 +350,10 @@ function onTouchDragStart(e, idx) {
     document.getElementById('editIndex').value = '-1';
     document.getElementById('stationName').value = '';
     document.getElementById('stationUrl').value = '';
+    const backupInput = document.getElementById('stationBackupUrl');
+    if (backupInput) backupInput.value = '';
+    const noteInput = document.getElementById('stationNote');
+    if (noteInput) noteInput.value = '';
     document.getElementById('stationCategory').value = '綜合';
   }
 
@@ -418,14 +432,89 @@ function onTouchDragStart(e, idx) {
     alert(`✅ 合併完成！已成功清理 ${removedCount} 個重複電臺，目前共有 ${stations.length} 個電臺。`);
   }
 
+  // v6.2 complete backup: station order is the array order; favorites and
+  // per-station backup URLs travel with it. Import still accepts the old
+  // plain-array JSON and .m3u playlists.
+  function sanitizeImportedStation(item) {
+    if (!item || typeof item !== 'object') return null;
+    const name = String(item.name || '').trim();
+    const url = String(item.url || '').trim();
+    if (!name || !/^https?:\/\//i.test(url)) return null;
+    const clean = {
+      name, url,
+      category: String(item.category || '綜合').trim() || '綜合',
+      isHls: typeof item.isHls === 'boolean' ? item.isHls : url.toLowerCase().includes('.m3u8')
+    };
+    const backups = [item.backupUrl, ...(Array.isArray(item.backupUrls) ? item.backupUrls : [])]
+      .map(u => String(u || '').trim())
+      .filter(u => /^https?:\/\//i.test(u) && u !== url);
+    const uniqueBackups = [...new Set(backups)];
+    if (uniqueBackups.length === 1) clean.backupUrl = uniqueBackups[0];
+    else if (uniqueBackups.length > 1) { clean.backupUrl = uniqueBackups[0]; clean.backupUrls = uniqueBackups.slice(1); }
+    if (item.note) clean.note = String(item.note).trim();
+    if (item.favorite === true || item.isFavorite === true) clean.favorite = true;
+    return clean;
+  }
+
+  function buildStationBackup() {
+    return {
+      app: "Roy's Radio",
+      backupVersion: 2,
+      exportedAt: new Date().toISOString(),
+      stations: stations.map(st => sanitizeImportedStation(st)).filter(Boolean),
+      favorites: [...new Set(favorites.filter(u => stations.some(s => s.url === u)))]
+    };
+  }
+
+  function applyImportedStations(importedRaw, favoriteUrls) {
+    const imported = [];
+    const seen = new Set();
+    (importedRaw || []).forEach(item => {
+      const clean = sanitizeImportedStation(item);
+      if (clean && !seen.has(clean.url)) { seen.add(clean.url); imported.push(clean); }
+    });
+    if (!imported.length) return { added: 0, updated: 0, total: stations.length, favorites: favorites.length };
+
+    const playingUrl = (currentStationIndex >= 0 && stations[currentStationIndex])
+      ? stations[currentStationIndex].url : null;
+    const existingByUrl = new Map(stations.map(st => [st.url, st]));
+    let added = 0, updated = 0;
+    // Backup order first (existing stations keep identity, metadata refreshed);
+    // current stations absent from the backup are retained after them, never deleted.
+    const ordered = imported.map(clean => {
+      const existing = existingByUrl.get(clean.url);
+      if (existing) { Object.assign(existing, clean); updated++; return existing; }
+      added++; return clean;
+    });
+    const extras = stations.filter(st => !seen.has(st.url));
+    stations = [...ordered, ...extras];
+
+    const validUrls = new Set(stations.map(s => s.url));
+    if (Array.isArray(favoriteUrls)) {
+      favorites = [...new Set(favoriteUrls.map(u => String(u || '').trim()).filter(u => validUrls.has(u)))];
+    } else {
+      favorites = [...new Set([
+        ...favorites.filter(u => validUrls.has(u)),
+        ...imported.filter(s => s.favorite).map(s => s.url)
+      ])];
+    }
+    stations.forEach(st => { delete st.favorite; });
+    if (playingUrl) currentStationIndex = stations.findIndex(s => s.url === playingUrl);
+    return { added, updated, retained: extras.length, total: stations.length, favorites: favorites.length };
+  }
+
   function exportStationsJSON() {
-    const blob = new Blob([JSON.stringify(stations, null, 2)], { type: 'application/json' });
+    const backup = buildStationBackup();
+    const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `Roys_Radio_Stations_${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = `Roys_Radio_Backup_${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
-    URL.revokeObjectURL(url);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    if (typeof showManageToast === 'function') {
+      showManageToast(`📤 已匯出完整備份：${backup.stations.length} 個電臺（含順序）、${backup.favorites.length} 個收藏。`, 5000);
+    }
   }
 
   function handleImportFile(event) {
@@ -435,34 +524,40 @@ function onTouchDragStart(e, idx) {
     reader.onload = async (e) => {
       const content = e.target.result;
       let imported = [];
+      let favoriteUrls = null; // null = file carries no favorites (old JSON / m3u): keep current
       try {
         if (file.name.toLowerCase().endsWith('.json')) {
           const parsed = JSON.parse(content);
-          if (Array.isArray(parsed)) imported = parsed.filter(item => item.name && item.url);
+          if (Array.isArray(parsed)) imported = parsed;
+          else if (parsed && Array.isArray(parsed.stations)) {
+            imported = parsed.stations;
+            if (Array.isArray(parsed.favorites)) favoriteUrls = parsed.favorites;
+          } else throw new Error('JSON 內找不到電臺清單');
         } else {
           const lines = content.split(/\r?\n/);
           let pendingName = '';
+          let pendingCategory = '綜合';
           for (const line of lines) {
             const trimmed = line.trim();
             if (trimmed.startsWith('#EXTINF:')) {
               const commaIdx = trimmed.indexOf(',');
               pendingName = commaIdx !== -1 ? trimmed.slice(commaIdx + 1).trim() : '匯入電臺';
+              const group = trimmed.match(/group-title="([^"]+)"/i);
+              pendingCategory = group ? group[1].trim() : '綜合';
             } else if (trimmed && !trimmed.startsWith('#')) {
-              imported.push({ name: pendingName || '匯入電臺', url: trimmed, category: '綜合', isHls: trimmed.toLowerCase().includes('.m3u8') });
-              pendingName = '';
+              imported.push({ name: pendingName || '匯入電臺', url: trimmed, category: pendingCategory, isHls: trimmed.toLowerCase().includes('.m3u8') });
+              pendingName = ''; pendingCategory = '綜合';
             }
           }
         }
-        let added = 0;
-        imported.forEach(item => {
-          if (!stations.some(s => s.url === item.url)) {
-            stations.push({ name: item.name, url: item.url, category: item.category || '綜合', isHls: item.url.toLowerCase().includes('.m3u8') });
-            added++;
-          }
-        });
+        const result = applyImportedStations(imported, favoriteUrls);
+        if (!result.added && !result.updated) throw new Error('檔案內沒有可匯入的電臺');
         await saveData();
         renderAllLists();
-        alert(`📥 匯入完成！共新增 ${added} 個不重複電臺。`);
+        if (typeof updateFavButton === 'function') updateFavButton();
+        const msg = `📥 匯入完成！新增 ${result.added} 個、更新 ${result.updated} 個，順序已依備份排列；目前共 ${result.total} 個電臺、${result.favorites} 個收藏。`;
+        if (typeof showManageToast === 'function') showManageToast(msg, 6000);
+        alert(msg);
       } catch (err) {
         alert('檔案格式解析失敗：' + err.message);
       }
