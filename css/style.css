@@ -90,7 +90,7 @@
       position: relative;
       overflow: hidden;
     }
-    #visualizerCanvas { width: 100%; height: auto; aspect-ratio: 16 / 9; display: block; }
+    #visualizerCanvas { width: 62%; height: auto; aspect-ratio: 16 / 9; display: block; margin: 0 auto; }
     .vis-tag {
       position: absolute; top: 4px; right: 8px;
       font-size: 0.7rem; color: rgba(var(--border-glow-rgb), 0.65); pointer-events: none;
@@ -362,7 +362,9 @@
       margin-top: 10px;
     }
     body.car-mode #visualizerCanvas {
+      width: 62%;
       height: auto;
+      margin: 0 auto;
     }
     body.car-mode .controls-row {
       display: grid;
