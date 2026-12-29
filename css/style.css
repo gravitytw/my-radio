@@ -628,3 +628,52 @@
     }
     body.car-mode #recordBtn { order: 4; }
     body.car-mode #recTimer { order: 5; }
+
+    /* === 6. v4.9 收音機左（62% 欄、框架縮小）+ 控制右欄 === */
+    body:not(.car-mode) .player-layout {
+      display: flex;
+      gap: 12px;
+      align-items: stretch;
+      margin-bottom: 14px;
+    }
+    body:not(.car-mode) .player-layout .visualizer-wrap {
+      flex: 0 0 62%;
+      margin-bottom: 0;
+      padding: 4px;
+      display: flex;
+      align-items: center;
+    }
+    body:not(.car-mode) .player-layout #visualizerCanvas {
+      width: 100%;
+      margin: 0;
+    }
+    body:not(.car-mode) .player-layout .controls-row {
+      flex: 1;
+      min-width: 0;
+      margin-top: 0;
+      justify-content: center;
+      gap: 10px;
+    }
+    body:not(.car-mode) .player-layout .main-controls { gap: 14px; }
+    body:not(.car-mode) .player-layout .sub-controls {
+      grid-template-columns: repeat(2, 1fr);
+      gap: 7px;
+    }
+    body:not(.car-mode) .player-layout .sub-controls > .sub-btn,
+    body:not(.car-mode) .player-layout .sub-controls > .sub-cell {
+      min-height: 44px;
+    }
+    @media (max-width: 700px) {
+      body:not(.car-mode) .player-layout { flex-direction: column; }
+      body:not(.car-mode) .player-layout .visualizer-wrap {
+        flex: none;
+        width: 62%;
+        margin: 0 auto;
+      }
+      body:not(.car-mode) .player-layout .controls-row { width: 100%; }
+    }
+    @media (max-width: 600px) {
+      body:not(.car-mode) .player-layout { order: 2; }
+    }
+    /* 車用模式：攤平左右欄，維持原大按鈕格線與畫布大小 */
+    body.car-mode .player-layout { display: contents; }
