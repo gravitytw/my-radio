@@ -1,5 +1,5 @@
 // EQ, loudness comp, visualizer, title marquee, listening stats, telemetry.
-  let audioCtx = null, analyser = null, recDestNode = null, visDataArray = null, isVisSimulated = false, visInitialized = false;
+  let audioCtx = null, analyser = null, recDestNode = null, visDataArray = null, isVisSimulated = false, visInitialized = false, visLoopStarted = false;
   let eqBassFilter = null, eqMidFilter = null, eqTrebleFilter = null;
   let currentEqPreset = localStorage.getItem('roy_eq_preset') || 'flat';
   let customEqValues = JSON.parse(localStorage.getItem('roy_custom_eq')) || { bass: 0, mid: 0, treble: 0 };
@@ -102,13 +102,11 @@
     applyEqPreset('custom');
   }
         function initVisualizer() {
-    if (visInitialized) {
-      if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
-      return;
-    }
+    // Audio graph is only built on a user gesture (play/record) so the
+    // AudioContext is not created suspended on page load; the drawing
+    // loop itself starts immediately at load (see startVisualizerLoop).
+    if (!visInitialized) {
     visInitialized = true;
-    const canvas = document.getElementById('visualizerCanvas');
-    const ctx = canvas.getContext('2d');
     const tag = document.getElementById('visModeTag');
 
     const isIOSDevice = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -159,6 +157,23 @@
         tag.textContent = "RADIO // SIMULATED";
       }
     }
+    }
+    if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+    startVisualizerLoop();
+  }
+
+  // Drawing loop: runs from page load so the radio + EQ waveform are
+  // always visible, even before/without playback. When not playing the
+  // frame is completely static (frozen time, fixed EQ heights, needle,
+  // sine line and glow do not move); animation only runs while playing.
+  // Once initVisualizer() builds the analyser on play, the same loop
+  // switches to real frequency data.
+  function startVisualizerLoop() {
+    if (visLoopStarted) return;
+    const canvas = document.getElementById('visualizerCanvas');
+    if (!canvas) return;
+    visLoopStarted = true;
+    const ctx = canvas.getContext('2d');
 
     const barCount = 30;
     const eqTargets = new Float32Array(barCount).fill(0.18);
@@ -203,9 +218,11 @@
       const W = canvas.width, H = canvas.height;
       ctx.clearRect(0, 0, W, H);
       const playing = !!(activeAudio && !activeAudio.paused);
-      tick += playing ? 0.045 : 0.008;
+      // Idle/pause: time does not advance, so needle, knobs, sine line
+      // and glow stay frozen in one static frame until playback starts.
+      if (playing) tick += 0.045;
       const t = tick;
-      const glow = playing ? 0.72 + Math.sin(t * 4) * 0.28 : 0.35;
+      const glow = playing ? 0.72 + Math.sin(t * 4) * 0.28 : 0.52;
 
       // Approved preview was composed at 640x360; scale to canvas.
       ctx.save();
@@ -298,7 +315,9 @@
         for (let j = 0; j < barCount; j++) { if (visDataArray.at(j) > 0) { hasSignal = true; break; } }
       }
       eqFrame++;
-      if (eqFrame % 8 === 0) {
+      // Idle targets are constant; refresh them every frame so pausing
+      // snaps to the static frame immediately instead of after 8 frames.
+      if (!playing || eqFrame % 8 === 0) {
         for (let i = 0; i < barCount; i++) {
           let v = 0.12;
           if (playing) {
@@ -310,6 +329,10 @@
               const tt = t * 0.55;
               v = Math.min(1, 0.2 + Math.abs(Math.sin(tt * 2 + i * 0.55)) * 0.55 + Math.abs(Math.sin(tt * 3.4 + i * 0.23)) * 0.38);
             }
+          } else {
+            // Idle (not playing): fixed EQ heights (no time term), so the
+            // columns are visible but completely still in standby.
+            v = 0.3 + Math.abs(Math.sin(i * 0.55)) * 0.34 + Math.abs(Math.sin(i * 0.23 + 1.2)) * 0.2;
           }
           eqTargets.set([v], i);
         }
@@ -322,7 +345,10 @@
       };
       for (let i = 0; i < barCount; i++) {
         const prev = smoothHeights.at(i) || 0.18;
-        const cur = prev + ((eqTargets.at(i) || 0.12) - prev) * 0.14;
+        // Idle: snap straight to the fixed height (no settling motion).
+        const cur = playing
+          ? prev + ((eqTargets.at(i) || 0.12) - prev) * 0.14
+          : (eqTargets.at(i) || 0.12);
         smoothHeights.set([cur], i);
         const lit = Math.max(1, Math.round(cur * maxSeg));
         for (let sg = 0; sg < maxSeg; sg++) {
@@ -350,6 +376,9 @@
     }
     drawSpectrum();
   }
+  // Show the radio + waveform immediately on page load (standby/idle),
+  // in both normal and car mode; playback upgrades it via initVisualizer().
+  startVisualizerLoop();
 
 
   function startTitleMarquee(displayText) {

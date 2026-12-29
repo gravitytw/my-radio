@@ -10,9 +10,9 @@
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/png" href="./icon-512.png" />
   <link rel="apple-touch-icon" href="./icon-512.png" />
-  <title>Roy的網路廣播播放器 // CYBER HUD v5.0</title>
-  <script src="./js/loader.js?v=5.0"></script>
-  <link rel="stylesheet" href="./css/style.css?v=5.0" />
+  <title>Roy的網路廣播播放器 // CYBER HUD v5.2</title>
+  <script src="./js/loader.js?v=5.2"></script>
+  <link rel="stylesheet" href="./css/style.css?v=5.2" />
 </head>
 <body>
 <div class="container">
@@ -23,7 +23,7 @@
 
   <div class="hud-box top-bar">
     <div>
-      <h1>⚡ Roy's Radio player <small style="font-size:0.55em;color:#00ff9d;">// CYBER HUD v5.0</small></h1>
+      <h1>⚡ Roy's Radio player <small style="font-size:0.55em;color:#00ff9d;">// CYBER HUD v5.2</small></h1>
       <div class="clock" id="clockDisplay">📅 載入時間中...</div>
     </div>
     <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
@@ -114,10 +114,34 @@
           <button type="button" class="tab-btn sub-btn" onclick="setFilter('history', this)">🕒 播放紀錄</button>
           <button type="button" id="toggleQuickGridBtn" class="btn-mini btn-idle-guide sub-btn" onclick="toggleQuickGrid()">⚡ 快捷選台牆 ▼</button>
           <button type="button" onclick="toggleMute()" id="muteBtn" class="sub-btn" title="靜音 (M)">🔊</button>
+          <button type="button" id="carAllBtn" class="sub-btn car-filter-btn active" onclick="setFilter('all', this)" title="顯示全部電臺清單">📻 全部清單</button>
+          <button type="button" id="carFavBtn" class="sub-btn car-filter-btn" onclick="setFilter('fav', this)" title="只顯示我的最愛電臺">⭐ 我的最愛</button>
         </div>
       </div>
       </div>
 
+      <div id="customEqPanel" class="profile-card hidden" style="margin:0 0 12px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:6px;">
+          <strong style="color:var(--border-glow);font-size:0.9rem;">🎚️ 自訂三段式數位 EQ 等化器（-12dB ～ +12dB）</strong>
+          <button type="button" class="btn-mini btn-pink" onclick="resetCustomEq()">歸零重置</button>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;">
+          <div>
+            <label class="field-label">低音 Bass (120Hz)：<span id="eqBassVal" style="color:var(--accent-green);font-weight:bold;">0 dB</span></label>
+            <input type="range" id="eqBassSlider" min="-12" max="12" step="1" value="0" oninput="onManualEqSlide()" />
+          </div>
+          <div>
+            <label class="field-label">人聲 Mid (1.2kHz)：<span id="eqMidVal" style="color:var(--accent-green);font-weight:bold;">0 dB</span></label>
+            <input type="range" id="eqMidSlider" min="-12" max="12" step="1" value="0" oninput="onManualEqSlide()" />
+          </div>
+          <div>
+            <label class="field-label">高音 Treble (7.5kHz)：<span id="eqTrebleVal" style="color:var(--accent-green);font-weight:bold;">0 dB</span></label>
+            <input type="range" id="eqTrebleSlider" min="-12" max="12" step="1" value="0" oninput="onManualEqSlide()" />
+          </div>
+        </div>
+      </div>
+
+      
       <div class="tabs">
         <button class="tab-btn active" onclick="setFilter('all', this)">📻 全部清單</button>
         <button class="tab-btn" onclick="setFilter('fav', this)">⭐ 我的最愛</button>
@@ -149,28 +173,7 @@
       </div>
 
       <div id="listViewBox" class="hidden" style="max-height:240px;overflow-y:auto;margin-bottom:12px;"></div>
-      <div id="customEqPanel" class="profile-card hidden" style="margin-top:12px;">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:6px;">
-          <strong style="color:var(--border-glow);font-size:0.9rem;">🎚️ 自訂三段式數位 EQ 等化器（-12dB ～ +12dB）</strong>
-          <button type="button" class="btn-mini btn-pink" onclick="resetCustomEq()">歸零重置</button>
-        </div>
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;">
-          <div>
-            <label class="field-label">低音 Bass (120Hz)：<span id="eqBassVal" style="color:var(--accent-green);font-weight:bold;">0 dB</span></label>
-            <input type="range" id="eqBassSlider" min="-12" max="12" step="1" value="0" oninput="onManualEqSlide()" />
-          </div>
-          <div>
-            <label class="field-label">人聲 Mid (1.2kHz)：<span id="eqMidVal" style="color:var(--accent-green);font-weight:bold;">0 dB</span></label>
-            <input type="range" id="eqMidSlider" min="-12" max="12" step="1" value="0" oninput="onManualEqSlide()" />
-          </div>
-          <div>
-            <label class="field-label">高音 Treble (7.5kHz)：<span id="eqTrebleVal" style="color:var(--accent-green);font-weight:bold;">0 dB</span></label>
-            <input type="range" id="eqTrebleSlider" min="-12" max="12" step="1" value="0" oninput="onManualEqSlide()" />
-          </div>
-        </div>
-      </div>
-
-            <div id="recordingVault" class="rec-vault hidden">
+      <div id="recordingVault" class="rec-vault hidden">
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
           <span style="font-size:0.88rem;color:var(--accent-pink);font-weight:bold;">🎙️ 錄音暫存保險箱（支援重整保留｜滿 80MB 自動分段）：</span>
 
@@ -321,18 +324,18 @@
     </div>
   </div>
 </div>
-  <script src="./js/firebase.js?v=5.0"></script>
-  <script src="./js/app.js?v=5.0"></script>
-  <script src="./js/stations.js?v=5.0"></script>
-  <script src="./js/audio-eq.js?v=5.0"></script>
-  <script src="./js/auth-cloud.js?v=5.0"></script>
-  <script src="./js/station-list.js?v=5.0"></script>
-  <script src="./js/reconnect.js?v=5.0"></script>
-  <script src="./js/media-session.js?v=5.0"></script>
-  <script src="./js/player.js?v=5.0"></script>
-  <script src="./js/sleep-icy.js?v=5.0"></script>
-  <script src="./js/recording.js?v=5.0"></script>
-  <script src="./js/manage.js?v=5.0"></script>
-  <script src="./js/app-init.js?v=5.0"></script>
+  <script src="./js/firebase.js?v=5.2"></script>
+  <script src="./js/app.js?v=5.2"></script>
+  <script src="./js/stations.js?v=5.2"></script>
+  <script src="./js/audio-eq.js?v=5.2"></script>
+  <script src="./js/auth-cloud.js?v=5.2"></script>
+  <script src="./js/station-list.js?v=5.2"></script>
+  <script src="./js/reconnect.js?v=5.2"></script>
+  <script src="./js/media-session.js?v=5.2"></script>
+  <script src="./js/player.js?v=5.2"></script>
+  <script src="./js/sleep-icy.js?v=5.2"></script>
+  <script src="./js/recording.js?v=5.2"></script>
+  <script src="./js/manage.js?v=5.2"></script>
+  <script src="./js/app-init.js?v=5.2"></script>
 </body>
 </html>

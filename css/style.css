@@ -437,7 +437,7 @@
       body:not(.car-mode) #resumeBanner { order: 6; }
       body:not(.car-mode) #selectModeBox { order: 7; }
       body:not(.car-mode) #listViewBox { order: 8; }
-      body:not(.car-mode) #customEqPanel { order: 9; }
+      body:not(.car-mode) #customEqPanel { order: 3; }
       body:not(.car-mode) #recordingVault { order: 10; }
       body:not(.car-mode) .shortcut-hint { order: 11; }
     }
@@ -782,4 +782,29 @@
         margin: 0 auto;
       }
       body.car-mode .player-layout .controls-row { width: 100%; }
+    }
+
+    /* === 8. v5.1 車用模式「全部清單 / 我的最愛」篩選鈕（一般模式隱藏，
+       車用模式排在右欄格線，與錄音/靜音同寬整齊兩欄） === */
+    .car-filter-btn { display: none; }
+    body.car-mode .car-filter-btn {
+      display: block;
+      width: 100%;
+      min-height: 64px;
+      font-size: 1.15rem;
+      border-radius: 10px;
+    }
+    body.car-mode .car-filter-btn.active {
+      border-color: var(--accent-green);
+      box-shadow: 0 0 12px rgba(0, 255, 157, 0.45);
+      color: var(--accent-green);
+      font-weight: bold;
+    }
+    /* 車用模式隱藏只剩空殼的 EQ / 睡眠格，避免格線出現空白格 */
+    body.car-mode .sub-cell:has(> #eqPresetSelect),
+    body.car-mode .sub-cell:has(> #sleepSelect) { display: none !important; }
+
+    /* === 9. v5.2 EQ 微調面板移到電台選單上方（一般模式） === */
+    body:not(.car-mode) #customEqPanel {
+      margin: 0 0 12px;
     }
