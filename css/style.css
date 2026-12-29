@@ -677,3 +677,109 @@
     }
     /* 車用模式：攤平左右欄，維持原大按鈕格線與畫布大小 */
     body.car-mode .player-layout { display: contents; }
+
+    /* === 7. v5.0 車用模式：收音機左（大小不變、框架縮小）+ 控制右欄，電台在下方 === */
+    body.car-mode .player-layout {
+      display: flex;
+      gap: 12px;
+      align-items: stretch;
+      order: 2;
+      margin-bottom: 6px;
+    }
+    body.car-mode .player-layout .visualizer-wrap {
+      flex: 0 0 58%;
+      order: initial;
+      margin-bottom: 0;
+      padding: 4px;
+      display: flex;
+      align-items: center;
+    }
+    body.car-mode .player-layout #visualizerCanvas {
+      width: 100%;
+      margin: 0;
+    }
+    body.car-mode .player-layout .controls-row {
+      flex: 1;
+      min-width: 0;
+      order: initial;
+      display: flex !important;
+      flex-direction: column;
+      justify-content: center;
+      gap: 14px;
+      margin: 0;
+    }
+    body.car-mode .main-controls {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 14px;
+    }
+    body.car-mode .controls-row .main-btn {
+      width: 64px; height: 64px;
+      min-height: 64px !important;
+      border-radius: 50%;
+      padding: 2px;
+      font-size: 0.95rem !important;
+      line-height: 1.25;
+      flex: 0 0 auto;
+    }
+    body.car-mode #playPauseBtn {
+      width: 96px; height: 96px;
+      min-height: 96px !important;
+      font-size: 1.15rem !important;
+      box-shadow: 0 0 18px rgba(var(--border-glow-rgb), 0.5);
+    }
+    body.car-mode .controls-row .volume-box {
+      order: initial;
+      grid-column: auto !important;
+      width: 100%;
+      box-sizing: border-box;
+    }
+    body.car-mode .sub-controls {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+    body.car-mode .sub-controls .sub-cell {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    body.car-mode #recordBtn {
+      order: initial;
+      grid-column: auto !important;
+      width: 100%;
+      min-height: 64px !important;
+      font-size: 1.15rem;
+      border-radius: 10px;
+    }
+    body.car-mode #recTimer {
+      order: initial;
+      grid-column: auto !important;
+    }
+    body.car-mode #muteBtn {
+      order: initial;
+      width: 100%;
+      min-height: 64px;
+      font-size: 1.4rem;
+      border-radius: 10px;
+    }
+    body.car-mode #muteBtn::after { content: ' 靜音'; font-size: 1rem; }
+    body.car-mode #carModeBtn {
+      min-height: 52px;
+      padding: 8px 18px;
+      font-size: 1.05rem;
+    }
+    body.car-mode #selectModeBox {
+      order: 4;
+      width: 100%;
+    }
+    @media (max-width: 700px) {
+      body.car-mode .player-layout { flex-direction: column; }
+      body.car-mode .player-layout .visualizer-wrap {
+        flex: none;
+        width: 62%;
+        margin: 0 auto;
+      }
+      body.car-mode .player-layout .controls-row { width: 100%; }
+    }
