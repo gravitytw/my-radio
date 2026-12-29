@@ -969,3 +969,60 @@
       }
       body.car-mode #muteBtn::after { font-size: 0.85rem; }
     }
+
+    /* === 12. v5.9 手機：框架緊貼 + 右側格線等高 + 三鍵長方形移下方 === */
+    @media (max-width: 700px) {
+      body .player-layout {
+        display: grid !important;
+        grid-template-columns: minmax(0, 52%) minmax(0, 1fr);
+        gap: 8px;
+        align-items: stretch;
+      }
+      body.car-mode .player-layout { grid-template-columns: minmax(0, 50%) minmax(0, 1fr); }
+      body .player-layout .visualizer-wrap {
+        grid-column: 1; grid-row: 1;
+        flex: none; width: auto; margin: 0;
+        align-self: start; height: fit-content;
+        padding: 2px !important; display: block;
+      }
+      body .player-layout #visualizerCanvas { width: 100% !important; height: auto; display: block; }
+      /* 攤平控制欄，讓子區塊直接進 player-layout 格線 */
+      body .player-layout .controls-row { display: contents !important; }
+      body .player-layout .sub-controls {
+        grid-column: 2; grid-row: 1;
+        display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+        grid-auto-rows: 1fr; gap: 5px; align-self: stretch; min-width: 0;
+      }
+      body .player-layout .sub-controls > .sub-btn,
+      body .player-layout .sub-controls > .sub-cell { min-height: 0; min-width: 0; }
+      body:not(.car-mode) .player-layout .sub-controls .sub-btn {
+        height: 100%; min-height: 0; font-size: 0.66rem; padding: 3px 1px;
+        white-space: normal; word-break: break-word; overflow: hidden; line-height: 1.2;
+      }
+      body:not(.car-mode) .player-layout .sub-controls select {
+        font-size: 0.64rem; padding: 2px 1px; margin: 0; min-width: 0;
+      }
+      body.car-mode .player-layout .sub-controls { gap: 7px; }
+      body.car-mode #recordBtn, body.car-mode #muteBtn, body.car-mode .car-filter-btn {
+        height: 100%; min-height: 0 !important; font-size: 0.9rem; padding: 4px 2px;
+        white-space: normal; word-break: break-word; overflow: hidden;
+      }
+      /* 上一台 / 播放暫停 / 下一台：正下方整排長方形 */
+      body .player-layout .main-controls {
+        grid-column: 1 / -1; grid-row: 2;
+        display: grid; grid-template-columns: 1fr 1.4fr 1fr; gap: 8px; width: 100%;
+      }
+      body .player-layout .main-controls .main-btn,
+      body.car-mode .player-layout .main-controls .main-btn,
+      body .player-layout .main-controls #playPauseBtn,
+      body.car-mode .player-layout .main-controls #playPauseBtn {
+        width: auto; height: 52px; min-height: 52px !important;
+        border-radius: 10px; padding: 4px 2px;
+        font-size: 0.95rem !important; line-height: 1.25;
+        white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      }
+      body .player-layout .volume-box {
+        grid-column: 1 / -1; grid-row: 3; width: 100%; margin: 0; box-sizing: border-box;
+      }
+      body .player-layout .volume-box input[type="range"] { flex: 1; width: auto; min-width: 0; }
+    }
