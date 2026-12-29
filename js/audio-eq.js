@@ -317,8 +317,6 @@
       ctx.closePath(); ctx.fill();
       ctx.restore();
       ctx.strokeStyle = '#2b6f8f'; ctx.lineWidth = 2; rr(292, 44, 296, 76, 10); ctx.stroke();
-      ctx.fillStyle = '#bffcff'; ctx.font = 'bold 17px monospace'; ctx.textAlign = 'center';
-      ctx.fillText("ROY'S RADIO", 440, 152);
       knob(356, 196, 21, t * 0.12); knob(440, 196, 24, t * 0.4 + 1); knob(524, 196, 21, t * 0.1 + 2);
 
       // EQ-block columns below the radio: segmented squares, cyan-blue
