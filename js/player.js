@@ -239,6 +239,8 @@
     if (nativeAudio) nativeAudio.volume = val;
     localStorage.setItem('roy_saved_volume', val);
     document.getElementById('muteBtn').textContent = val == 0 ? '🔇' : '🔊';
+    const pct = document.getElementById('volPct');
+    if (pct) pct.textContent = Math.round(val * 100) + '%';
   }
   function toggleMute() {
     const nextMute = !activeAudio.muted;

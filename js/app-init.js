@@ -11,6 +11,8 @@
       if (nativeAudio) nativeAudio.volume = v;
       const slider = document.getElementById('volumeSlider');
       if (slider) slider.value = savedVol;
+      const pct = document.getElementById('volPct');
+      if (pct) pct.textContent = Math.round(v * 100) + '%';
     }
     const lastUrl = localStorage.getItem('roy_last_station_url');
     if (lastUrl && stations.length > 0) {
@@ -132,7 +134,7 @@
   })();
   // === 全自動版本號與更新時間同步器（日後更新只需改這兩行） ===
     // === 全自動版本號與更新時間同步器（日後更新只需改這兩行） ===
-  const APP_VERSION = 'v4.7';
+  const APP_VERSION = 'v4.8';
   const APP_BUILD_TIME = '2026-12-28';
 
   (function syncAppVersionAndTimeUI() {

@@ -10,9 +10,9 @@
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/png" href="./icon-512.png" />
   <link rel="apple-touch-icon" href="./icon-512.png" />
-  <title>Roy的網路廣播播放器 // CYBER HUD v4.7</title>
-  <script src="./js/loader.js?v=4.7"></script>
-  <link rel="stylesheet" href="./css/style.css?v=4.7" />
+  <title>Roy的網路廣播播放器 // CYBER HUD v4.8</title>
+  <script src="./js/loader.js?v=4.8"></script>
+  <link rel="stylesheet" href="./css/style.css?v=4.8" />
 </head>
 <body>
 <div class="container">
@@ -23,7 +23,7 @@
 
   <div class="hud-box top-bar">
     <div>
-      <h1>⚡ Roy's Radio player <small style="font-size:0.55em;color:#00ff9d;">// CYBER HUD v4.7</small></h1>
+      <h1>⚡ Roy's Radio player <small style="font-size:0.55em;color:#00ff9d;">// CYBER HUD v4.8</small></h1>
       <div class="clock" id="clockDisplay">📅 載入時間中...</div>
     </div>
     <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
@@ -48,7 +48,6 @@
         <option value="17">🌾 柔和：燕麥奶霜白</option>
       </select>
       <button type="button" id="carThemeCycleBtn" class="btn-mini btn-yellow hidden" onclick="cycleHudTheme()" title="一鍵切換背景主題配色">🎨 換色</button>
-      <button type="button" id="carModeBtn" class="btn-mini btn-green" onclick="toggleCarMode()" title="切換車用極簡大字模式">🚘 車用模式</button>
       <span id="currentUserNickname" style="color:var(--accent-green);font-weight:bold;font-size:0.95rem;">👤 本地體驗模式</span>
       <button id="openAuthBtn" class="btn-green" onclick="openAuthModal()">🔐 登入 / 雲端同步</button>
       <button id="logoutBtn" class="btn-pink hidden" onclick="logout()">登出電臺</button>
@@ -74,7 +73,6 @@
       <div class="tabs">
         <button class="tab-btn active" onclick="setFilter('all', this)">📻 全部清單</button>
         <button class="tab-btn" onclick="setFilter('fav', this)">⭐ 我的最愛</button>
-        <button class="tab-btn" onclick="setFilter('history', this)">🕒 播放紀錄</button>
         <button class="tab-btn btn-green" onclick="setFilter('presets', this)">📦 預設電臺庫</button>
       </div>
 
@@ -99,44 +97,54 @@
         <select id="stationSelect" onchange="playSelectedStation()">
           <option value="">-- 請選擇電臺 --</option>
         </select>
-        <div style="margin-bottom:10px;text-align:right;">
-          <button type="button" id="toggleQuickGridBtn" class="btn-mini btn-idle-guide" onclick="toggleQuickGrid()">⚡ 快捷選台牆 ▼</button>
-
-        </div>
         <div id="quickStationGrid" class="quick-grid hidden"></div>
       </div>
 
       <div id="listViewBox" class="hidden" style="max-height:240px;overflow-y:auto;margin-bottom:12px;"></div>
       <div class="controls-row">
-        <button type="button" onclick="prevStation()" title="上一台 (←)">⏮ 上一台</button>
-        <button type="button" id="playPauseBtn" onclick="togglePlay()" title="播放/暫停 (Space)">▶ 播放</button>
-        <button type="button" onclick="nextStation()" title="下一台 (→)">⏭ 下一台</button>
-        <button type="button" id="favToggleBtn" onclick="toggleCurrentFav()" title="加入/移除最愛">☆ 收藏</button>
-        <button type="button" id="recordBtn" class="btn-pink" onclick="toggleRecording()" title="即時錄音 (R)">⏺ 開始錄音</button>
-        <span id="recTimer" style="color:var(--accent-pink);font-weight:bold;"></span>
-
-        <select id="eqPresetSelect" onchange="applyEqPreset(this.value)" style="width:auto;margin:0;padding:7px 10px;" title="數位三段式等化器音場">
-          <option value="flat">🎛️ 音場：原音標準</option>
-          <option value="vocal">🎙️ 音場：清晰人聲</option>
-          <option value="bass">🔊 音場：重低音增強</option>
-          <option value="night">🌙 音場：夜間柔音</option>
-          <option value="custom">🎚️ 音場：自訂調音</option>
-        </select>
-        <button type="button" id="eqToggleBtn" class="btn-mini" onclick="toggleCustomEqPanel()" title="展開/收合自訂 EQ 推桿">🎚️ 微調</button>
-        <button type="button" id="compToggleBtn" class="btn-mini active-eq" onclick="toggleLoudnessComp()" title="自動平衡各電臺大小聲落差（解決新聞台太小聲、廣告爆音）">⚖️ 音量平衡：開</button>
-
-        <select id="sleepSelect" onchange="setSleepTimer(this.value)" style="width:auto;margin:0;padding:7px 10px;" title="睡眠定時器">
-          <option value="0">⏲ 睡眠定時：關閉</option>
-          <option value="15">⏲ 15 分鐘後停止</option>
-          <option value="30">⏲ 30 分鐘後停止</option>
-          <option value="60">⏲ 60 分鐘後停止</option>
-          <option value="custom">⏲ 自訂分鐘數...</option>
-        </select>
-        <span id="sleepCountdown" style="color:var(--accent-yellow);font-size:0.85rem;font-weight:bold;"></span>
+        <div class="main-controls">
+          <button type="button" class="main-btn" onclick="prevStation()" title="上一台 (←)">⏮<br>上一台</button>
+          <button type="button" id="playPauseBtn" class="main-btn main-play" onclick="togglePlay()" title="播放/暫停 (Space)">▶ 播放</button>
+          <button type="button" class="main-btn" onclick="nextStation()" title="下一台 (→)">⏭<br>下一台</button>
+          <button type="button" id="favToggleBtn" class="main-btn" onclick="toggleCurrentFav()" title="加入/移除最愛">☆ 收藏</button>
+        </div>
 
         <div class="volume-box">
-          <button type="button" onclick="toggleMute()" id="muteBtn" style="padding:4px 8px;">🔊</button>
-          <input type="range" id="volumeSlider" min="0" max="1" step="0.05" value="0.8" oninput="changeVolume(this.value)" />
+          <span class="volume-icon" aria-hidden="true">🔊</span>
+          <input type="range" id="volumeSlider" min="0" max="1" step="0.05" value="0.8" oninput="changeVolume(this.value)" title="音量" />
+          <span id="volPct" class="volume-pct">80%</span>
+        </div>
+
+        <div class="sub-controls">
+          <div class="sub-cell">
+            <button type="button" id="recordBtn" class="btn-pink sub-btn" onclick="toggleRecording()" title="即時錄音 (R)">⏺ 開始錄音</button>
+            <span id="recTimer" style="color:var(--accent-pink);font-weight:bold;text-align:center;font-size:0.8rem;"></span>
+          </div>
+          <div class="sub-cell">
+            <select id="eqPresetSelect" onchange="applyEqPreset(this.value)" title="數位三段式等化器音場">
+              <option value="flat">🎛️ 音場：原音標準</option>
+              <option value="vocal">🎙️ 音場：清晰人聲</option>
+              <option value="bass">🔊 音場：重低音增強</option>
+              <option value="night">🌙 音場：夜間柔音</option>
+              <option value="custom">🎚️ 音場：自訂調音</option>
+            </select>
+            <button type="button" id="eqToggleBtn" class="btn-mini sub-btn" onclick="toggleCustomEqPanel()" title="展開/收合自訂 EQ 推桿">🎚️ 微調</button>
+          </div>
+          <button type="button" id="compToggleBtn" class="btn-mini sub-btn active-eq" onclick="toggleLoudnessComp()" title="自動平衡各電臺大小聲落差（解決新聞台太小聲、廣告爆音）">⚖️ 音量平衡：開</button>
+          <div class="sub-cell">
+            <select id="sleepSelect" onchange="setSleepTimer(this.value)" title="睡眠定時器">
+              <option value="0">⏲ 睡眠定時：關閉</option>
+              <option value="15">⏲ 15 分鐘後停止</option>
+              <option value="30">⏲ 30 分鐘後停止</option>
+              <option value="60">⏲ 60 分鐘後停止</option>
+              <option value="custom">⏲ 自訂分鐘數...</option>
+            </select>
+            <span id="sleepCountdown" style="color:var(--accent-yellow);font-size:0.85rem;font-weight:bold;text-align:center;"></span>
+          </div>
+          <button type="button" id="carModeBtn" class="btn-mini btn-green sub-btn" onclick="toggleCarMode()" title="切換車用極簡大字模式">🚘 車用模式</button>
+          <button type="button" class="tab-btn sub-btn" onclick="setFilter('history', this)">🕒 播放紀錄</button>
+          <button type="button" id="toggleQuickGridBtn" class="btn-mini btn-idle-guide sub-btn" onclick="toggleQuickGrid()">⚡ 快捷選台牆 ▼</button>
+          <button type="button" onclick="toggleMute()" id="muteBtn" class="sub-btn" title="靜音 (M)">🔊</button>
         </div>
       </div>
 
@@ -312,18 +320,18 @@
     </div>
   </div>
 </div>
-  <script src="./js/firebase.js?v=4.7"></script>
-  <script src="./js/app.js?v=4.7"></script>
-  <script src="./js/stations.js?v=4.7"></script>
-  <script src="./js/audio-eq.js?v=4.7"></script>
-  <script src="./js/auth-cloud.js?v=4.7"></script>
-  <script src="./js/station-list.js?v=4.7"></script>
-  <script src="./js/reconnect.js?v=4.7"></script>
-  <script src="./js/media-session.js?v=4.7"></script>
-  <script src="./js/player.js?v=4.7"></script>
-  <script src="./js/sleep-icy.js?v=4.7"></script>
-  <script src="./js/recording.js?v=4.7"></script>
-  <script src="./js/manage.js?v=4.7"></script>
-  <script src="./js/app-init.js?v=4.7"></script>
+  <script src="./js/firebase.js?v=4.8"></script>
+  <script src="./js/app.js?v=4.8"></script>
+  <script src="./js/stations.js?v=4.8"></script>
+  <script src="./js/audio-eq.js?v=4.8"></script>
+  <script src="./js/auth-cloud.js?v=4.8"></script>
+  <script src="./js/station-list.js?v=4.8"></script>
+  <script src="./js/reconnect.js?v=4.8"></script>
+  <script src="./js/media-session.js?v=4.8"></script>
+  <script src="./js/player.js?v=4.8"></script>
+  <script src="./js/sleep-icy.js?v=4.8"></script>
+  <script src="./js/recording.js?v=4.8"></script>
+  <script src="./js/manage.js?v=4.8"></script>
+  <script src="./js/app-init.js?v=4.8"></script>
 </body>
 </html>

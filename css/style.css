@@ -499,3 +499,132 @@
       border-color: var(--accent-green) !important;
     }
 
+
+    /* === 4. v4.8 一般模式播放器控制排列（圓形主鍵 + 整條音量 + 四格次要功能） === */
+    body:not(.car-mode) .controls-row {
+      flex-direction: column;
+      align-items: stretch;
+      gap: 14px;
+    }
+    body:not(.car-mode) .main-controls {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 20px;
+    }
+    body:not(.car-mode) .main-controls .main-btn {
+      width: 58px; height: 58px;
+      border-radius: 50%;
+      padding: 2px;
+      font-size: 0.8rem;
+      line-height: 1.25;
+      background: rgba(var(--border-glow-rgb), 0.08);
+      flex: 0 0 auto;
+    }
+    body:not(.car-mode) .main-controls #playPauseBtn {
+      width: 84px; height: 84px;
+      font-size: 1rem;
+      background: rgba(var(--border-glow-rgb), 0.22);
+      border-width: 2px;
+      box-shadow: 0 0 18px rgba(var(--border-glow-rgb), 0.45);
+    }
+    body:not(.car-mode) .controls-row .volume-box {
+      margin-left: 0;
+      width: 100%;
+      gap: 10px;
+      align-items: center;
+    }
+    body:not(.car-mode) .volume-box .volume-icon { font-size: 1.05rem; }
+    body:not(.car-mode) .volume-box input[type="range"] {
+      flex: 1;
+      width: auto;
+      margin: 0;
+      accent-color: var(--border-glow);
+      cursor: pointer;
+    }
+    body:not(.car-mode) .volume-box .volume-pct {
+      font-family: monospace;
+      font-size: 0.82rem;
+      color: var(--text-dim);
+      min-width: 38px;
+      text-align: right;
+    }
+    body:not(.car-mode) .sub-controls {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+    }
+    body:not(.car-mode) .sub-controls > .sub-btn,
+    body:not(.car-mode) .sub-controls > .sub-cell {
+      min-height: 54px;
+    }
+    body:not(.car-mode) .sub-controls .sub-btn {
+      width: 100%;
+      height: 100%;
+      padding: 8px 4px;
+      font-size: 0.84rem;
+      line-height: 1.3;
+      white-space: normal;
+      border-radius: 10px;
+      background: rgba(var(--border-glow-rgb), 0.07);
+      border: 1px solid rgba(var(--border-glow-rgb), 0.35);
+    }
+    body:not(.car-mode) .sub-controls .sub-cell {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    body:not(.car-mode) .sub-controls .sub-cell .sub-btn { flex: 1; height: auto; }
+    body:not(.car-mode) .sub-controls select {
+      width: 100%;
+      margin: 0;
+      padding: 7px 4px;
+      font-size: 0.8rem;
+      border-radius: 10px;
+    }
+    body:not(.car-mode) #muteBtn::after { content: ' 靜音'; }
+    @media (max-width: 600px) {
+      body:not(.car-mode) .main-controls { gap: 14px; }
+      body:not(.car-mode) .main-controls .main-btn { width: 54px; height: 54px; }
+      body:not(.car-mode) .main-controls #playPauseBtn { width: 78px; height: 78px; }
+      body:not(.car-mode) .sub-controls .sub-btn { font-size: 0.76rem; padding: 7px 2px; }
+      body:not(.car-mode) .sub-controls select { font-size: 0.74rem; }
+    }
+
+    /* === 5. v4.8 車用模式相容：攤平新包裝，維持原大按鈕格線 === */
+    body.car-mode .main-controls,
+    body.car-mode .sub-controls,
+    body.car-mode .sub-controls .sub-cell {
+      display: contents;
+    }
+    body.car-mode #compToggleBtn,
+    body.car-mode #sleepCountdown,
+    body.car-mode .sub-controls .tab-btn,
+    body.car-mode .volume-box .volume-icon,
+    body.car-mode .volume-box .volume-pct {
+      display: none !important;
+    }
+    body.car-mode .controls-row .main-btn {
+      min-height: 78px !important;
+      font-size: 1.15rem !important;
+      border-radius: 10px;
+    }
+    body.car-mode #muteBtn {
+      order: 6;
+      min-height: 64px;
+      font-size: 1.4rem;
+      border-radius: 10px;
+    }
+    body.car-mode .controls-row .volume-box {
+      order: 7;
+      grid-column: span 2 !important;
+    }
+    body.car-mode #carModeBtn {
+      order: 8;
+      grid-column: span 3;
+      min-height: 60px;
+      font-size: 1.15rem;
+      border-radius: 10px;
+    }
+    body.car-mode #recordBtn { order: 4; }
+    body.car-mode #recTimer { order: 5; }
