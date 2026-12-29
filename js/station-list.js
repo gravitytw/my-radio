@@ -68,10 +68,9 @@
 
     renderRecentStrip();
        if (quickGrid) {
-      // Favorites/common first (fixed first row in car mode), then recent.
-      const recentRank = url => { const i = (playHistory || []).findIndex(h => h.url === url); return i < 0 ? 999 : i; };
-      const sorted = [...visibleList].sort((a, b) =>
-        ((b.isFav ? 1 : 0) - (a.isFav ? 1 : 0)) || (recentRank(a.st.url) - recentRank(b.st.url))).slice(0, 12);
+      // v5.6: respect manual drag order (stations array order); do not re-sort by fav/recent,
+      // otherwise drag-reorder appears to snap back. Favorites via 我的最愛 filter.
+      const sorted = visibleList.slice(0, 12);
       quickGrid.innerHTML = sorted.map(item => `
         <div class="quick-chip ${item.idx === currentStationIndex ? 'active' : ''}"
              data-idx="${item.idx}"
@@ -105,7 +104,7 @@ function handleChipClick(e, idx) {
 function onChipDragStart(e, idx) {
  chipDragSrcIdx = idx;
  e.currentTarget.classList.add('chip-dragging');
- if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move';
+ if (e.dataTransfer) { e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', String(idx)); } catch (_) {} }
 }
 
 function onChipDragOver(e) {
