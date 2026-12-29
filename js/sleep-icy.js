@@ -73,10 +73,16 @@
     document.getElementById('sleepCountdown').textContent = `⏳ ${m}:${s}`;
   }
 
+  // Stations whose metadata fetch failed or is unsupported: do not retry
+  // for the rest of this page session (avoids repeated CORS console errors
+  // and opening a second stream connection every 30s for nothing).
+  const icyUnsupportedUrls = new Set();
+
     function startIcyPolling(st, isHls) {
     if (icyTimer) { clearInterval(icyTimer); icyTimer = null; }
     const icyEl = document.getElementById('icyMetadata');
     if (isHls) { icyEl.textContent = `🎵 HLS 串流：${st.name}`; return; }
+    if (icyUnsupportedUrls.has(st.url)) { icyEl.textContent = '🎵 曲目資訊暫時無法取得'; return; }
 
     // 偵測手機是否開啟「低數據 / 省流量模式」
     const isSaveData = navigator.connection && navigator.connection.saveData;
@@ -106,12 +112,21 @@
     try {
       const controller = new AbortController();
       const abortTimer = setTimeout(() => controller.abort(), 8000); // never hold a 2nd stream connection open
-      const res = await fetch(url, { headers: { 'Icy-MetaData': '1' }, signal: controller.signal });
+      // No custom headers: the ICY metadata request header is not a CORS-safelisted header,
+      // so sending it triggers a preflight that many stream servers
+      // (e.g. revma) reject, spamming the console. A plain GET is a simple
+      // request; servers that still expose icy-metaint will be parsed,
+      // others fall back gracefully below and are not retried.
+      const res = await fetch(url, { signal: controller.signal });
       // abortTimer intentionally left running: it also bounds the body read below.
       const metaint = parseInt(res.headers.get('icy-metaint'), 10);
       const stationGenre = res.headers.get('icy-genre') || '';
       if (!metaint || !res.body) {
-        setIcy(`🎵 電臺串流 ${stationGenre ? `(${stationGenre})` : ''}`);
+        // Without the request header most servers send no metaint; that
+        // will not change on retry, so stop polling this station.
+        icyUnsupportedUrls.add(url);
+        if (stillCurrent() && icyTimer) { clearInterval(icyTimer); icyTimer = null; }
+        setIcy(`🎵 曲目資訊暫時無法取得`);
         controller.abort();
         return;
       }
@@ -142,8 +157,12 @@
       }
       setIcy(`🎵 電臺串流 (無曲目資訊)`);
     } catch (e) {
-      // Neutral wording: metadata failure says nothing about whether
-      // audio is playing, so do not claim 串流播放中 here.
+      // CORS/network failure: mark unsupported so we never spam the
+      // console or reopen a second connection for this station again
+      // this session. Neutral wording: metadata failure says nothing
+      // about whether audio is playing.
+      icyUnsupportedUrls.add(url);
+      if (stillCurrent() && icyTimer) { clearInterval(icyTimer); icyTimer = null; }
       setIcy(`🎵 曲目資訊暫時無法取得`);
     }
   }
