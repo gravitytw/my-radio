@@ -242,6 +242,8 @@
       // Approved preview was composed at 640x360; scale to canvas.
       ctx.save();
       ctx.scale(W / 640, H / 360);
+      // v5.8: enlarge drawing to fill the smaller frame (near-zero margins).
+      ctx.translate(320, 180); ctx.scale(1.06, 1.04); ctx.translate(-320, -180);
 
       // Drop shadow + dark titanium body with bevel highlight.
       ctx.fillStyle = 'rgba(0,0,0,0.6)';

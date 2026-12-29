@@ -940,3 +940,32 @@
       body:not(.car-mode) #selectModeBox { order: 8; }
       body:not(.car-mode) #listViewBox { order: 9; }
     }
+
+    /* === 11. v5.8 手機維持左右排版 + 框架縮小擺滿 === */
+    .player-layout .visualizer-wrap { padding: 2px !important; }
+    .player-layout #visualizerCanvas { width: 100% !important; margin: 0 !important; }
+    @media (max-width: 700px) {
+      body .player-layout { flex-direction: row !important; gap: 8px; align-items: stretch; }
+      body:not(.car-mode) .player-layout .visualizer-wrap { flex: 0 0 54%; width: auto; margin: 0; }
+      body.car-mode .player-layout .visualizer-wrap { flex: 0 0 50%; width: auto; margin: 0; }
+      body .player-layout .controls-row { flex: 1; min-width: 0; width: auto; }
+      body:not(.car-mode) .player-layout .controls-row { gap: 7px; }
+      body:not(.car-mode) .main-controls { gap: 7px; }
+      body:not(.car-mode) .main-controls .main-btn { width: 36px; height: 36px; font-size: 0.72rem; padding: 1px; }
+      body:not(.car-mode) .main-controls #playPauseBtn { width: 54px; height: 54px; font-size: 0.85rem; }
+      body:not(.car-mode) .player-layout .sub-controls { gap: 5px; }
+      body:not(.car-mode) .player-layout .sub-controls > .sub-btn,
+      body:not(.car-mode) .player-layout .sub-controls > .sub-cell { min-height: 36px; }
+      body:not(.car-mode) .sub-controls .sub-btn { font-size: 0.68rem; padding: 5px 1px; }
+      body:not(.car-mode) .sub-controls select { font-size: 0.68rem; padding: 4px 1px; }
+      body:not(.car-mode) .volume-box { gap: 4px; }
+      body.car-mode .player-layout .controls-row { gap: 9px; }
+      body.car-mode .main-controls { gap: 8px; }
+      body.car-mode .controls-row .main-btn { width: 44px; height: 44px; min-height: 44px !important; font-size: 0.8rem !important; }
+      body.car-mode #playPauseBtn { width: 68px; height: 68px; min-height: 68px !important; font-size: 1rem !important; }
+      body.car-mode .sub-controls { gap: 7px; }
+      body.car-mode #recordBtn, body.car-mode #muteBtn, body.car-mode .car-filter-btn {
+        min-height: 54px !important; font-size: 0.95rem; padding: 6px 2px;
+      }
+      body.car-mode #muteBtn::after { font-size: 0.85rem; }
+    }
