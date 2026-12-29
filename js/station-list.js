@@ -1,4 +1,17 @@
 // Filters, search, dropdown/list rendering, favorites, history.
+  // v5.4: 最近播放 pinned at top of station area (existing playHistory data).
+  function renderRecentStrip() {
+    const strip = document.getElementById('recentStrip');
+    if (!strip) return;
+    const recent = (playHistory || []).filter(h => stations.some(s => s.url === h.url)).slice(0, 4);
+    if (!recent.length) { strip.classList.add('hidden'); strip.innerHTML = ''; return; }
+    strip.classList.remove('hidden');
+    strip.innerHTML = '<span class="recent-label">🕒 最近播放</span>' + recent.map(h => {
+      const idx = stations.findIndex(s => s.url === h.url);
+      return `<button type="button" class="recent-chip ${idx === currentStationIndex ? 'active' : ''}" onclick="playByUrl('${encodeURIComponent(h.url)}', true)" title="${escapeHTML(h.name)}">${escapeHTML(h.name)}</button>`;
+    }).join('');
+  }
+
   function setFilter(filter, btnEl) {
     currentFilter = filter;
     document.querySelectorAll('.tab-btn, .car-filter-btn').forEach(b => b.classList.remove('active'));
@@ -53,8 +66,12 @@
       visibleList.push({ st, idx, isFav });
     });
 
+    renderRecentStrip();
        if (quickGrid) {
-      const sorted = [...visibleList].sort((a, b) => (b.isFav ? 1 : 0) - (a.isFav ? 1 : 0)).slice(0, 12);
+      // Favorites/common first (fixed first row in car mode), then recent.
+      const recentRank = url => { const i = (playHistory || []).findIndex(h => h.url === url); return i < 0 ? 999 : i; };
+      const sorted = [...visibleList].sort((a, b) =>
+        ((b.isFav ? 1 : 0) - (a.isFav ? 1 : 0)) || (recentRank(a.st.url) - recentRank(b.st.url))).slice(0, 12);
       quickGrid.innerHTML = sorted.map(item => `
         <div class="quick-chip ${item.idx === currentStationIndex ? 'active' : ''}"
              data-idx="${item.idx}"
@@ -253,6 +270,7 @@ function onChipTouchStart(e, idx) {
     playHistory.unshift({ name: st.name, url: st.url, category: st.category || '綜合', time: new Date().toLocaleTimeString('zh-TW', { hour12: false }) });
     if (playHistory.length > 15) playHistory.pop();
     await saveData();
+    renderRecentStrip();
   }
 
   function playSelectedStation() {

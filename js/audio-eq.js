@@ -212,9 +212,24 @@
       ctx.fillStyle = '#bffcff'; ctx.beginPath(); ctx.arc(px, py, 3.5, 0, Math.PI * 2); ctx.fill();
     }
 
+    let visRafId = null;
+    function scheduleVisFrame() {
+      if (visRafId === null && !document.hidden) visRafId = requestAnimationFrame(drawSpectrum);
+    }
+    // v5.4 performance: fully pause canvas drawing while page hidden
+    // (cancel rAF, no per-frame work), resume when visible again.
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) {
+        if (visRafId !== null) { cancelAnimationFrame(visRafId); visRafId = null; }
+      } else {
+        scheduleVisFrame();
+      }
+    });
+
     function drawSpectrum() {
-      requestAnimationFrame(drawSpectrum);
+      visRafId = null;
       if (document.hidden) return;
+      scheduleVisFrame();
       const W = canvas.width, H = canvas.height;
       ctx.clearRect(0, 0, W, H);
       const playing = !!(activeAudio && !activeAudio.paused);

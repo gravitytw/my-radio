@@ -808,3 +808,131 @@
     body:not(.car-mode) #customEqPanel {
       margin: 0 0 12px;
     }
+
+    /* === 10. v5.4 compact LIVE header + recent strip + mobile tighter
+       + car bigger buttons / night dim === */
+    .status-panel {
+      padding: 8px 12px;
+      margin-bottom: 8px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .status-panel > div:first-child {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      min-width: 0;
+    }
+    #nowPlayingTitle { font-size: 1.25rem; line-height: 1.2; }
+    .icy-marquee {
+      margin-top: 0;
+      font-size: 0.85rem;
+      flex: 1 1 180px;
+      min-width: 0;
+    }
+    body.car-mode .status-panel { justify-content: center; }
+    body.car-mode #nowPlayingTitle { font-size: 1.7rem; display: inline-block; margin-top: 0; }
+    body.car-mode .icy-marquee { font-size: 1rem; margin-top: 0; flex-basis: 100%; text-align: center; }
+
+    .recent-strip {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-bottom: 8px;
+    }
+    .recent-label { font-size: 0.8rem; color: var(--text-dim); font-weight: bold; }
+    .recent-chip {
+      padding: 6px 10px;
+      font-size: 0.82rem;
+      border-radius: 8px;
+      max-width: 46%;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .recent-chip.active {
+      border-color: var(--accent-green);
+      color: var(--accent-green);
+      box-shadow: 0 0 8px rgba(0, 255, 157, 0.35);
+    }
+    body.car-mode .recent-strip { display: none !important; }
+
+    @media (max-width: 600px) {
+      body { padding: calc(8px + env(safe-area-inset-top)) 8px calc(8px + env(safe-area-inset-bottom)) 8px; }
+      .hud-box { padding: 12px; margin-bottom: 10px; }
+      .top-bar { gap: 6px; }
+      h1 { font-size: 1.2rem; }
+      #nowPlayingTitle { font-size: 1.1rem; }
+      .player-layout { gap: 8px; margin-bottom: 8px; }
+      body:not(.car-mode) .player-layout .controls-row { gap: 8px; }
+      body:not(.car-mode) .main-controls .main-btn { width: 50px; height: 50px; }
+      body:not(.car-mode) .main-controls #playPauseBtn { width: 70px; height: 70px; }
+      body:not(.car-mode) .player-layout .sub-controls { gap: 6px; }
+      body:not(.car-mode) .player-layout .sub-controls > .sub-btn,
+      body:not(.car-mode) .player-layout .sub-controls > .sub-cell { min-height: 40px; }
+      .tabs { gap: 6px; margin-bottom: 8px; }
+      .filter-toolbar { gap: 6px; margin-bottom: 8px; }
+      .quick-grid {
+        grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+        gap: 6px;
+        margin-bottom: 8px;
+      }
+      .quick-chip { padding: 7px 8px; font-size: 0.8rem; }
+      .station-item { padding: 6px 8px; }
+      .recent-chip { padding: 5px 8px; font-size: 0.78rem; }
+    }
+
+    /* Car mode: bigger targets, wider gaps, night lower brightness */
+    body.car-mode {
+      background: radial-gradient(circle at top, #0a1424 0%, #04070c 80%);
+    }
+    body.car-mode .hud-box {
+      background: rgba(7, 13, 22, 0.92);
+      box-shadow: 0 0 10px rgba(var(--border-glow-rgb), 0.08);
+    }
+    body.car-mode #visualizerCanvas { filter: brightness(0.82); }
+    body.car-mode .player-layout { gap: 16px; }
+    body.car-mode .player-layout .controls-row { gap: 16px; }
+    body.car-mode .main-controls { gap: 18px; }
+    body.car-mode .controls-row .main-btn {
+      width: 72px; height: 72px;
+      min-height: 72px !important;
+      font-size: 1.05rem !important;
+    }
+    body.car-mode #playPauseBtn {
+      width: 108px; height: 108px;
+      min-height: 108px !important;
+      font-size: 1.3rem !important;
+      box-shadow: 0 0 12px rgba(var(--border-glow-rgb), 0.35);
+    }
+    body.car-mode .sub-controls { gap: 14px; }
+    body.car-mode #recordBtn,
+    body.car-mode #muteBtn,
+    body.car-mode .car-filter-btn {
+      min-height: 76px !important;
+      font-size: 1.25rem;
+    }
+    body.car-mode #quickStationGrid {
+      grid-template-columns: repeat(4, 1fr);
+      gap: 14px;
+    }
+    body.car-mode .quick-chip {
+      padding: 20px 10px;
+      font-size: 1.2rem;
+      border-radius: 12px;
+    }
+    @media (max-width: 700px) {
+      body.car-mode #quickStationGrid { grid-template-columns: repeat(2, 1fr); }
+    }
+    @media (max-width: 600px) {
+      body:not(.car-mode) .recent-strip { order: 4; }
+      body:not(.car-mode) .tabs { order: 5; }
+      body:not(.car-mode) .filter-toolbar { order: 6; }
+      body:not(.car-mode) #resumeBanner { order: 7; }
+      body:not(.car-mode) #selectModeBox { order: 8; }
+      body:not(.car-mode) #listViewBox { order: 9; }
+    }
