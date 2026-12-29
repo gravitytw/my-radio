@@ -1277,3 +1277,66 @@
         width: 100%; height: 100%;
       }
     }
+
+    /* === 17. v6.5 自訂下拉電臺清單（可拖曳排序） ===
+       取代原生 <select id="stationSelect">；容器沿用同一 id，
+       車用模式 display:none 隱藏下拉、顯示快捷選台牆的規則不變。 */
+    .station-dropdown { position: relative; margin: 5px 0 10px; }
+    .station-dropdown-btn {
+      width: 100%; display: flex; justify-content: space-between; align-items: center;
+      gap: 10px; padding: 10px 12px; text-align: left;
+      background: rgba(5, 10, 20, 0.85);
+      border: 1px solid rgba(var(--border-glow-rgb), 0.55);
+      color: var(--text-main); border-radius: 6px; cursor: pointer;
+      font-size: 0.95rem; font-weight: bold;
+    }
+    .station-dropdown-btn:hover {
+      background: rgba(var(--border-glow-rgb), 0.12);
+      color: var(--text-main); box-shadow: 0 0 8px rgba(var(--border-glow-rgb), 0.35);
+    }
+    #stationDropdownLabel {
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0;
+    }
+    #stationDropdownArrow { color: var(--border-glow); flex: 0 0 auto; }
+    .station-dropdown-list {
+      margin-top: 6px; max-height: 320px; overflow-y: auto;
+      background: rgba(5, 10, 20, 0.96);
+      border: 1px solid rgba(var(--border-glow-rgb), 0.4);
+      border-radius: 8px;
+    }
+    .station-dropdown-row {
+      display: flex; align-items: center; gap: 10px;
+      padding: 11px 12px; cursor: pointer;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+      color: var(--text-main); font-size: 0.92rem;
+      user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+      touch-action: manipulation;
+    }
+    .station-dropdown-row:last-child { border-bottom: none; }
+    .station-dropdown-row:hover { background: rgba(var(--border-glow-rgb), 0.1); }
+    .station-dropdown-row.active {
+      background: linear-gradient(90deg, rgba(var(--border-glow-rgb), 0.28), rgba(0, 255, 157, 0.2));
+      color: var(--accent-green); font-weight: bold;
+    }
+    .station-dropdown-row.dd-placeholder { color: var(--text-dim); }
+    .station-dropdown-row .dd-handle {
+      cursor: grab; color: var(--text-dim); font-size: 1.05rem; line-height: 1;
+      padding: 6px 4px; flex: 0 0 auto;
+    }
+    .station-dropdown-row.active .dd-handle { color: var(--border-glow); }
+    .station-dropdown-row .dd-name {
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0;
+    }
+    .station-dropdown-row.dd-dragging {
+      opacity: 0.5; outline: 2px dashed var(--accent-yellow); outline-offset: -2px;
+    }
+    .station-dropdown-row.dd-drag-over {
+      outline: 2px solid var(--accent-green); outline-offset: -2px;
+      box-shadow: inset 0 0 14px rgba(0, 255, 157, 0.35);
+    }
+    @media (max-width: 700px) {
+      .station-dropdown-btn { font-size: 16px; padding: 11px 12px; }
+      .station-dropdown-row { padding: 13px 12px; font-size: 0.95rem; }
+      .station-dropdown-row .dd-handle { padding: 8px 6px; font-size: 1.2rem; }
+      .station-dropdown-list { max-height: 46vh; }
+    }

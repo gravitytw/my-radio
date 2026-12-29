@@ -84,24 +84,185 @@
     return true;
   }
 
+  // v6.5: 自訂下拉清單取代原生 <select>（原生選單無法拖曳排序）。
+  // 表頭顯示目前電臺；展開後每列有 ⠿ 把手，滑鼠拖曳 / 手機長按拖曳排序，
+  // 點名稱播放並收合；排序走 reorderStation，與快捷選台牆 / 管理清單同步存檔。
+  let stationDropdownOpen = false;
+  let ddDragSrcIdx = -1;
+  let isDdDraggingTouch = false;
+  let ddOutsideClickBound = false;
+
+  function stationDropdownLabelText(st, isFav) {
+    const isHls = st.isHls || st.url.toLowerCase().includes('.m3u8');
+    return `${isFav ? '⭐ ' : ''}[${st.category || '綜合'}] ${st.name} ${isHls ? '[HLS]' : ''}`;
+  }
+
+  function syncStationDropdownOpen() {
+    const list = document.getElementById('stationDropdownList');
+    const btn = document.getElementById('stationDropdownBtn');
+    const arrow = document.getElementById('stationDropdownArrow');
+    if (list) list.classList.toggle('hidden', !stationDropdownOpen);
+    if (btn) btn.setAttribute('aria-expanded', stationDropdownOpen ? 'true' : 'false');
+    if (arrow) arrow.textContent = stationDropdownOpen ? '▲' : '▼';
+  }
+
+  function closeStationDropdown() {
+    if (!stationDropdownOpen) return;
+    stationDropdownOpen = false;
+    syncStationDropdownOpen();
+  }
+
+  function toggleStationDropdown(e) {
+    if (e) e.stopPropagation();
+    stationDropdownOpen = !stationDropdownOpen;
+    if (!ddOutsideClickBound && typeof document.addEventListener === 'function') {
+      ddOutsideClickBound = true;
+      document.addEventListener('click', (ev) => {
+        const box = document.getElementById('stationSelect');
+        if (box && ev.target && typeof ev.target.closest === 'function' && !ev.target.closest('#stationSelect')) {
+          closeStationDropdown();
+        }
+      });
+      document.addEventListener('keydown', (ev) => {
+        if (ev.key === 'Escape') closeStationDropdown();
+      });
+    }
+    syncStationDropdownOpen();
+  }
+
+  function selectStationFromDropdown(idx) {
+    if (isDdDraggingTouch) { isDdDraggingTouch = false; return; }
+    closeStationDropdown();
+    startStream(idx);
+  }
+
+  function onDdDragStart(e, idx) {
+    ddDragSrcIdx = idx;
+    e.currentTarget.classList.add('dd-dragging');
+    if (e.dataTransfer) { e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', String(idx)); } catch (_) {} }
+  }
+
+  function onDdDragOver(e) {
+    e.preventDefault();
+    e.currentTarget.classList.add('dd-drag-over');
+  }
+
+  function onDdDragLeave(e) {
+    e.currentTarget.classList.remove('dd-drag-over');
+  }
+
+  async function onDdDrop(e, targetIdx) {
+    e.preventDefault();
+    e.currentTarget.classList.remove('dd-drag-over');
+    if (ddDragSrcIdx !== -1 && ddDragSrcIdx !== targetIdx) {
+      await reorderStation(ddDragSrcIdx, targetIdx);
+    }
+    ddDragSrcIdx = -1;
+  }
+
+  function onDdDragEnd(e) {
+    e.currentTarget.classList.remove('dd-dragging');
+    document.querySelectorAll('.station-dropdown-row').forEach(el => el.classList.remove('dd-drag-over'));
+    ddDragSrcIdx = -1;
+  }
+
+  // 手機：長按 350ms 進入拖曳（短按 = 播放、滑動 = 捲動清單，不受影響）
+  function onDdTouchStart(e, idx) {
+    const startRow = e.currentTarget;
+    isDdDraggingTouch = false;
+    let currentOverRow = null;
+
+    const holdTimer = setTimeout(() => {
+      isDdDraggingTouch = true;
+      startRow.classList.add('dd-dragging');
+      if (navigator.vibrate) navigator.vibrate(30);
+    }, 350);
+
+    const onTouchMove = (ev) => {
+      if (!isDdDraggingTouch) {
+        clearTimeout(holdTimer);
+        return;
+      }
+      ev.preventDefault();
+      const touch = ev.touches.item(0);
+      if (!touch) return;
+      const elUnder = document.elementFromPoint(touch.clientX, touch.clientY);
+      const targetRow = elUnder && typeof elUnder.closest === 'function'
+        ? elUnder.closest('.station-dropdown-row[data-idx]') : null;
+      if (currentOverRow && currentOverRow !== targetRow) {
+        currentOverRow.classList.remove('dd-drag-over');
+      }
+      if (targetRow && targetRow !== startRow) {
+        targetRow.classList.add('dd-drag-over');
+        currentOverRow = targetRow;
+      } else {
+        currentOverRow = null;
+      }
+    };
+
+    const onTouchEnd = async () => {
+      clearTimeout(holdTimer);
+      document.removeEventListener('touchmove', onTouchMove);
+      document.removeEventListener('touchend', onTouchEnd);
+      document.removeEventListener('touchcancel', onTouchEnd);
+      startRow.classList.remove('dd-dragging');
+      if (isDdDraggingTouch && currentOverRow) {
+        currentOverRow.classList.remove('dd-drag-over');
+        const targetIdx = parseInt(currentOverRow.getAttribute('data-idx'), 10);
+        if (!isNaN(targetIdx)) await reorderStation(idx, targetIdx);
+      }
+      setTimeout(() => { isDdDraggingTouch = false; }, 100);
+    };
+
+    document.addEventListener('touchmove', onTouchMove, { passive: false });
+    document.addEventListener('touchend', onTouchEnd);
+    document.addEventListener('touchcancel', onTouchEnd);
+  }
+
   function renderDropdown() {
-    const sel = document.getElementById('stationSelect');
+    const list = document.getElementById('stationDropdownList');
+    const label = document.getElementById('stationDropdownLabel');
     const quickGrid = document.getElementById('quickStationGrid');
-    sel.innerHTML = '<option value="">-- 請選擇電臺 --</option>';
     const visibleList = [];
 
     stations.forEach((st, idx) => {
       const isFav = favorites.includes(st.url);
       if (currentFilter === 'fav' && !isFav) return;
       if (!matchesSearch(st)) return;
-      const opt = document.createElement('option');
-      opt.value = idx;
-      const isHls = st.isHls || st.url.toLowerCase().includes('.m3u8');
-      opt.textContent = `${isFav ? '⭐ ' : ''}[${st.category || '綜合'}] ${st.name} ${isHls ? '[HLS]' : ''}`;
-      if (idx === currentStationIndex) opt.selected = true;
-      sel.appendChild(opt);
       visibleList.push({ st, idx, isFav });
     });
+
+    // 表頭：目前電臺（即使被搜尋/分類篩掉也照常顯示），未選台時顯示提示
+    if (label) {
+      const cur = currentStationIndex >= 0 ? stations[currentStationIndex] : null;
+      label.textContent = cur
+        ? stationDropdownLabelText(cur, favorites.includes(cur.url))
+        : '-- 請選擇電臺 --';
+    }
+
+    if (list) {
+      const placeholder = `<div class="station-dropdown-row dd-placeholder" onclick="closeStationDropdown()">
+          <span class="dd-handle" aria-hidden="true">⠿</span><span class="dd-name">-- 請選擇電臺 --</span>
+        </div>`;
+      const rows = visibleList.map(item => `
+        <div class="station-dropdown-row ${item.idx === currentStationIndex ? 'active' : ''}"
+             data-idx="${item.idx}" role="option"
+             aria-selected="${item.idx === currentStationIndex ? 'true' : 'false'}"
+             draggable="true"
+             ondragstart="onDdDragStart(event, ${item.idx})"
+             ondragover="onDdDragOver(event)"
+             ondragleave="onDdDragLeave(event)"
+             ondrop="onDdDrop(event, ${item.idx})"
+             ondragend="onDdDragEnd(event)"
+             ontouchstart="onDdTouchStart(event, ${item.idx})"
+             onclick="selectStationFromDropdown(${item.idx})"
+             title="${escapeHTML(item.st.name)}（拖曳 ⠿ 可排序）">
+          <span class="dd-handle" aria-hidden="true">⠿</span><span class="dd-name">${escapeHTML(stationDropdownLabelText(item.st, item.isFav))}</span>
+        </div>`).join('');
+      list.innerHTML = placeholder + (rows ||
+        '<div class="station-dropdown-row dd-placeholder"><span class="dd-handle" aria-hidden="true">⠿</span><span class="dd-name">無符合的電臺</span></div>');
+      syncStationDropdownOpen(); // 重排/篩選重繪後維持展開狀態，看得到新順序
+    }
 
     renderRecentStrip();
        if (quickGrid) {
@@ -309,9 +470,11 @@ function onChipTouchStart(e, idx) {
     renderRecentStrip();
   }
 
-  function playSelectedStation() {
-    const idx = document.getElementById('stationSelect').value;
-    if (idx !== '') startStream(parseInt(idx, 10));
+  // v6.5: 相容舊呼叫；自訂下拉清單點選走 selectStationFromDropdown
+  function playSelectedStation(idx) {
+    const target = (idx === undefined || idx === null || idx === '')
+      ? currentStationIndex : parseInt(idx, 10);
+    if (!isNaN(target) && target >= 0) startStream(target);
   }
 
   function playByUrl(url, isEncoded = false) {
