@@ -1,5 +1,5 @@
 // EQ, loudness comp, visualizer, title marquee, listening stats, telemetry.
-  let audioCtx = null, analyser = null, recDestNode = null, visDataArray = null, isVisSimulated = false, visInitialized = false, visLoopStarted = false;
+  let audioCtx = null, analyser = null, recDestNode = null, visDataArray = null, isVisSimulated = false, visInitialized = false, visLoopStarted = false, visScheduleFrame = null;
   let eqBassFilter = null, eqMidFilter = null, eqTrebleFilter = null;
   let currentEqPreset = localStorage.getItem('roy_eq_preset') || 'flat';
   let customEqValues = JSON.parse(localStorage.getItem('roy_custom_eq')) || { bass: 0, mid: 0, treble: 0 };
@@ -169,7 +169,9 @@
   // Once initVisualizer() builds the analyser on play, the same loop
   // switches to real frequency data.
   function startVisualizerLoop() {
-    if (visLoopStarted) return;
+    // v6.6: idle loop stops after one static frame; playback re-enters
+    // here via initVisualizer() (startStream) and resumes animation.
+    if (visLoopStarted) { if (visScheduleFrame) visScheduleFrame(); return; }
     const canvas = document.getElementById('visualizerCanvas');
     if (!canvas) return;
     visLoopStarted = true;
@@ -216,6 +218,7 @@
     function scheduleVisFrame() {
       if (visRafId === null && !document.hidden) visRafId = requestAnimationFrame(drawSpectrum);
     }
+    visScheduleFrame = scheduleVisFrame;
     // v5.4 performance: fully pause canvas drawing while page hidden
     // (cancel rAF, no per-frame work), resume when visible again.
     document.addEventListener('visibilitychange', () => {
@@ -229,7 +232,6 @@
     function drawSpectrum() {
       visRafId = null;
       if (document.hidden) return;
-      scheduleVisFrame();
       const W = canvas.width, H = canvas.height;
       ctx.clearRect(0, 0, W, H);
       const playing = !!(activeAudio && !activeAudio.paused);
@@ -388,6 +390,10 @@
       }
       ctx.stroke(); ctx.shadowBlur = 0;
       ctx.restore();
+      // v6.6: only keep animating while playing. Idle/paused draws this
+      // one static frame and stops (was redrawing identical frame at
+      // 60fps forever, wasting battery). Resume via startVisualizerLoop.
+      if (playing) scheduleVisFrame();
     }
     drawSpectrum();
   }

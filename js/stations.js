@@ -1,6 +1,6 @@
 // Preset stations, shared state, wake lock, audio elements.
   const _H = "https://";
-  const _R = _H + "https://ihrhls.com";
+  const _R = _H + "ihrhls.com/"; // v6.6 fix: was "https://ihrhls.com" -> malformed preset URLs
   const _P = _H + "stream.pbs.gov.tw/live/";
   const PRESET_STATIONS = [
     { name: "🔵中廣流行網(I like radio)", url: _R + "aw9uqyxy2tzuv", category: "音樂" },

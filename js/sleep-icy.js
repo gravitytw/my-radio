@@ -1,5 +1,6 @@
 // Sleep timer + ICY metadata polling (updates Media Session on title change).
   let sleepEndTimestamp = 0;
+  let preFadeVolume = null; // v6.6 fix: was never declared -> setSleepTimer threw ReferenceError
 
   function setSleepTimer(minutes) {
     clearInterval(sleepTimerId);
