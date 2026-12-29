@@ -114,7 +114,7 @@
     const isIOSDevice = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
     if (isIOSDevice) {
       isVisSimulated = true;
-      tag.textContent = "HUD MIRROR SPECTRUM // LIVE WAVE";
+      tag.textContent = "RADIO // LIVE WAVE";
     } else {
       try {
         audioCtx = new (window.AudioContext || window.webkitAudioContext)();
@@ -153,128 +153,200 @@
 
         applyEqPreset(currentEqPreset);
         visDataArray = new Uint8Array(analyser.frequencyBinCount);
-        tag.textContent = "HUD MIRROR SPECTRUM // 96-BAND HD";
+        tag.textContent = "RADIO // DIGITAL WAVE";
       } catch (e) {
         isVisSimulated = true;
-        tag.textContent = "HUD MIRROR SPECTRUM // SIMULATED";
+        tag.textContent = "RADIO // SIMULATED";
       }
     }
 
-    const barCount = 96;
-    const peakHeights = new Float32Array(barCount);
+    const barCount = 30;
+    const eqTargets = new Float32Array(barCount).fill(0.18);
+    let eqFrame = 0;
     const smoothHeights = new Float32Array(barCount);
+    let tick = 0;
+    // Deterministic corrosion so rust/pits don't flicker between frames.
+    let seed = 20261229;
+    const rnd = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
+    const rust = [], pits = [];
+    for (let i = 0; i < 150; i++) rust.push([35 + rnd() * 570, 18 + rnd() * 215, 2 + rnd() * 13, rnd()]);
+    for (let i = 0; i < 220; i++) pits.push([35 + rnd() * 570, 18 + rnd() * 215, rnd() * 1.8 + 0.5]);
 
-    // Match the canvas backing store to its displayed size (sharper, and no
-    // wasted pixels on small screens).
-    function fitCanvas() {
-      const w = canvas.clientWidth || 800;
-      if (canvas.width !== w) canvas.width = w;
-      canvas.height = document.body.classList.contains('car-mode') ? 80 : 54;
-    }
-    fitCanvas();
-    window.addEventListener('resize', fitCanvas);
-
-    const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    function drawSpectrum() {
-      // Save battery: no animation frames while paused or in the background,
-      // just poll occasionally so playback resumes the animation.
-      if (document.hidden || !activeAudio || activeAudio.paused) {
-        setTimeout(drawSpectrum, 500);
-        return;
-      }
-      if (reduceMotion) setTimeout(drawSpectrum, 250);
-      else requestAnimationFrame(drawSpectrum);
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-      const activeTheme = HUD_THEMES.at(currentThemeIdx) || HUD_THEMES.at(0);
-      const baselineY = canvas.height - 13;
-      const maxBarH = baselineY - 5;
-
-      // 繪製科技水平基準光軌
-      ctx.strokeStyle = `rgba(${activeTheme.rgb}, 0.28)`;
-      ctx.lineWidth = 1;
+    function rr(x, y, w, h, r) {
       ctx.beginPath();
-      ctx.moveTo(0, baselineY + 0.5);
-      ctx.lineTo(canvas.width, baselineY + 0.5);
-      ctx.stroke();
-
-      const gap = 2;
-      const totalGap = gap * (barCount - 1);
-      const barWidth = Math.max(1.5, (canvas.width - totalGap) / barCount);
-      let hasSignal = false;
-
-      if (!isVisSimulated && analyser && !activeAudio.paused) {
-        analyser.getByteFrequencyData(visDataArray);
-        for (let j = 0; j < barCount; j++) {
-          if (visDataArray.at(j) > 0) { hasSignal = true; break; }
-        }
-      }
-
-      // 主光束漸層（由頂部高光過渡到霓虹主色）
-      const mainGrad = ctx.createLinearGradient(0, 2, 0, baselineY);
-      mainGrad.addColorStop(0, activeTheme.sub);
-      mainGrad.addColorStop(0.5, activeTheme.green);
-      mainGrad.addColorStop(1, activeTheme.glow);
-
-      // 底部微透明倒影漸層
-      const reflectGrad = ctx.createLinearGradient(0, baselineY, 0, canvas.height);
-      reflectGrad.addColorStop(0, `rgba(${activeTheme.rgb}, 0.35)`);
-      reflectGrad.addColorStop(1, `rgba(${activeTheme.rgb}, 0.0)`);
-
-      for (let i = 0; i < barCount; i++) {
-        let targetVal = 2;
-        if (!activeAudio.paused) {
-          if (!isVisSimulated && hasSignal) {
-            // 對數頻率映射，讓低中音更有律動、高音更細膩
-            const ratio = i / barCount;
-            const binIdx = Math.min(visDataArray.length - 1, Math.floor(Math.pow(ratio, 1.35) * (visDataArray.length * 0.72)));
-            targetVal = visDataArray.at(binIdx) || 4;
-          } else {
-            const t = Date.now() * 0.0042;
-            const w1 = Math.sin(t + i * 0.16) * 0.5 + 0.5;
-            const w2 = Math.cos(t * 1.4 - i * 0.09) * 0.5 + 0.5;
-            const w3 = Math.sin(t * 2.1 + i * 0.31) * 0.5 + 0.5;
-            const env = Math.sin((i / barCount) * Math.PI) * 0.6 + 0.4;
-            targetVal = (w1 * 95 + w2 * 70 + w3 * 40 + Math.random() * 18) * env + 8;
-          }
-        }
-
-        const rawH = Math.max(1.5, (targetVal / 255) * maxBarH);
-        const prevH = smoothHeights.at(i) || 1.5;
-        const barH = prevH + (rawH - prevH) * 0.28;
-        smoothHeights.set([barH], i);
-
-        const prevPeak = peakHeights.at(i) || 1.5;
-        const nextPeak = barH >= prevPeak ? barH : Math.max(1.5, prevPeak - 0.42);
-        peakHeights.set([nextPeak], i);
-
-        const x = i * (barWidth + gap);
-        const y = baselineY - barH;
-        const radius = Math.min(barWidth / 2, 2);
-
-        // 1. 繪製上方主細膩光柱
-        ctx.fillStyle = mainGrad;
+      if (typeof ctx.roundRect === 'function') ctx.roundRect(x, y, w, h, r);
+      else ctx.rect(x, y, w, h);
+    }
+    function knob(px, py, r, ang) {
+      const g = ctx.createRadialGradient(px - r * 0.4, py - r * 0.4, 2, px, py, r);
+      g.addColorStop(0, '#5d6b7a'); g.addColorStop(0.6, '#2c3540'); g.addColorStop(1, '#12181f');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(px, py, r, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#05080c'; ctx.lineWidth = 2; ctx.stroke();
+      ctx.strokeStyle = 'rgba(150,225,255,0.55)'; ctx.lineWidth = 1.5;
+      for (let i = 0; i < 16; i++) {
+        const a = i * Math.PI / 8;
         ctx.beginPath();
-        if (typeof ctx.roundRect === 'function') {
-          ctx.roundRect(x, y, barWidth, barH, [radius, radius, 0, 0]);
-        } else {
-          ctx.rect(x, y, barWidth, barH);
-        }
-        ctx.fill();
+        ctx.moveTo(px + Math.cos(a) * (r - 4), py + Math.sin(a) * (r - 4));
+        ctx.lineTo(px + Math.cos(a) * r, py + Math.sin(a) * r); ctx.stroke();
+      }
+      ctx.strokeStyle = '#7fe9ff'; ctx.lineWidth = 3;
+      ctx.shadowColor = '#37c8ff'; ctx.shadowBlur = 7;
+      ctx.beginPath(); ctx.moveTo(px, py);
+      ctx.lineTo(px + Math.cos(ang) * (r - 5), py + Math.sin(ang) * (r - 5)); ctx.stroke();
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = '#bffcff'; ctx.beginPath(); ctx.arc(px, py, 3.5, 0, Math.PI * 2); ctx.fill();
+    }
 
-        // 2. 繪製下方科技鏡像倒影
-        const reflectH = Math.min(11, barH * 0.32);
-        if (reflectH > 1) {
-          ctx.fillStyle = reflectGrad;
-          ctx.fillRect(x, baselineY + 1, barWidth, reflectH);
-        }
+    function drawSpectrum() {
+      requestAnimationFrame(drawSpectrum);
+      if (document.hidden) return;
+      const W = canvas.width, H = canvas.height;
+      ctx.clearRect(0, 0, W, H);
+      const playing = !!(activeAudio && !activeAudio.paused);
+      tick += playing ? 0.045 : 0.008;
+      const t = tick;
+      const glow = playing ? 0.72 + Math.sin(t * 4) * 0.28 : 0.35;
 
-        // 3. 繪製上方懸浮峰值光點（Peak Hold）
-        if (!activeAudio.paused && nextPeak > 3) {
-          ctx.fillStyle = activeTheme.sub;
-          ctx.fillRect(x, Math.max(1, baselineY - nextPeak - 2.5), barWidth, 1.5);
+      // Approved preview was composed at 640x360; scale to canvas.
+      ctx.save();
+      ctx.scale(W / 640, H / 360);
+
+      // Drop shadow + dark titanium body with bevel highlight.
+      ctx.fillStyle = 'rgba(0,0,0,0.6)';
+      ctx.beginPath(); ctx.ellipse(320, 246, 285, 16, 0, 0, Math.PI * 2); ctx.fill();
+      const g = ctx.createLinearGradient(0, 12, 0, 238);
+      g.addColorStop(0, '#46525f'); g.addColorStop(0.18, '#333e49');
+      g.addColorStop(0.55, '#222b34'); g.addColorStop(1, '#12181f');
+      ctx.fillStyle = g; ctx.strokeStyle = '#05080c'; ctx.lineWidth = 3;
+      rr(28, 14, 584, 224, 20); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = 'rgba(170,230,255,0.4)'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(48, 16); ctx.lineTo(592, 16); ctx.stroke();
+      ctx.strokeStyle = 'rgba(0,0,0,0.65)';
+      ctx.beginPath(); ctx.moveTo(48, 236); ctx.lineTo(592, 236); ctx.stroke();
+
+      // Corrosion: rust blotches + pits (clipped to body).
+      ctx.save(); rr(28, 14, 584, 224, 20); ctx.clip();
+      rust.forEach(r => {
+        ctx.fillStyle = r[3] > 0.55 ? 'rgba(150,76,34,0.42)' : (r[3] > 0.28 ? 'rgba(110,58,28,0.38)' : 'rgba(70,110,105,0.3)');
+        ctx.beginPath(); ctx.ellipse(r[0], r[1], r[2], r[2] * 0.55, r[3] * 3, 0, Math.PI * 2); ctx.fill();
+      });
+      ctx.fillStyle = 'rgba(5,8,10,0.8)';
+      pits.forEach(p => { ctx.beginPath(); ctx.arc(p[0], p[1], p[2], 0, Math.PI * 2); ctx.fill(); });
+      ctx.restore();
+
+      // Recessed speaker cone with depth shading, cyan-lit pulsing cap.
+      ctx.fillStyle = '#070b10'; ctx.beginPath(); ctx.arc(168, 128, 92, 0, Math.PI * 2); ctx.fill();
+      const cone = ctx.createRadialGradient(150, 108, 8, 168, 128, 92);
+      cone.addColorStop(0, '#3d4c5c'); cone.addColorStop(0.45, '#24303c');
+      cone.addColorStop(0.8, '#141c24'); cone.addColorStop(1, '#090e14');
+      ctx.fillStyle = cone; ctx.beginPath(); ctx.arc(168, 128, 86, 0, Math.PI * 2); ctx.fill();
+      const pulse = playing ? 1 + Math.sin(t * 7) * 0.012 : 1;
+      ctx.save(); ctx.translate(168, 128); ctx.scale(pulse, pulse); ctx.translate(-168, -128);
+      ctx.strokeStyle = 'rgba(6,10,14,0.92)'; ctx.lineWidth = 3;
+      for (let r = 18; r <= 82; r += 11) { ctx.beginPath(); ctx.arc(168, 128, r, 0, Math.PI * 2); ctx.stroke(); }
+      ctx.strokeStyle = 'rgba(150,230,255,0.22)'; ctx.lineWidth = 1;
+      for (let r = 23; r <= 82; r += 11) { ctx.beginPath(); ctx.arc(168, 128, r, Math.PI * 1.05, Math.PI * 1.65); ctx.stroke(); }
+      const cap = ctx.createRadialGradient(158, 116, 2, 168, 128, 24);
+      cap.addColorStop(0, 'rgba(160,240,255,' + (0.95 * glow) + ')');
+      cap.addColorStop(0.55, '#1e9fd8'); cap.addColorStop(1, '#0b3d5c');
+      ctx.fillStyle = cap; ctx.shadowColor = '#37c8ff'; ctx.shadowBlur = 16 * glow;
+      ctx.beginPath(); ctx.arc(168, 128, 22, 0, Math.PI * 2); ctx.fill(); ctx.shadowBlur = 0;
+      ctx.restore();
+      ctx.strokeStyle = '#4d6a7d'; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.arc(168, 128, 90, 0, Math.PI * 2); ctx.stroke();
+      ctx.strokeStyle = 'rgba(180,240,255,0.5)'; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.arc(168, 128, 90, Math.PI * 1.1, Math.PI * 1.6); ctx.stroke();
+
+      // Digital glass FM dial.
+      ctx.fillStyle = '#081018'; rr(292, 44, 296, 76, 10); ctx.fill();
+      ctx.shadowColor = '#37c8ff'; ctx.shadowBlur = 14 * glow;
+      const dg = ctx.createLinearGradient(0, 50, 0, 114);
+      dg.addColorStop(0, '#0e2c42'); dg.addColorStop(0.6, '#0a1f31'); dg.addColorStop(1, '#061523');
+      ctx.fillStyle = dg; rr(298, 50, 284, 64, 8); ctx.fill(); ctx.shadowBlur = 0;
+      ctx.save(); rr(298, 50, 284, 64, 8); ctx.clip();
+      ctx.strokeStyle = 'rgba(95,215,255,0.25)'; ctx.lineWidth = 1;
+      for (let px = 310; px < 580; px += 18) { ctx.beginPath(); ctx.moveTo(px, 52); ctx.lineTo(px, 112); ctx.stroke(); }
+      ctx.fillStyle = '#bffcff'; ctx.font = 'bold 13px monospace'; ctx.textAlign = 'center';
+      ctx.fillText('FM  88   92   96   100   104   108', 440, 74);
+      ctx.strokeStyle = '#5fd7ff';
+      for (let i = 0; i <= 24; i++) {
+        const px = 312 + i * 10.7;
+        ctx.beginPath(); ctx.moveTo(px, 82); ctx.lineTo(px, i % 4 === 0 ? 100 : 93); ctx.stroke();
+      }
+      const nx = 440 + Math.sin(t * 0.7) * 92;
+      ctx.strokeStyle = '#ff5470'; ctx.lineWidth = 3;
+      ctx.shadowColor = '#ff5470'; ctx.shadowBlur = 9;
+      ctx.beginPath(); ctx.moveTo(nx, 58); ctx.lineTo(nx, 108); ctx.stroke(); ctx.shadowBlur = 0;
+      ctx.fillStyle = 'rgba(255,255,255,0.16)';
+      ctx.beginPath();
+      ctx.moveTo(318, 114); ctx.lineTo(392, 50); ctx.lineTo(428, 50); ctx.lineTo(354, 114);
+      ctx.closePath(); ctx.fill();
+      ctx.restore();
+      ctx.strokeStyle = '#2b6f8f'; ctx.lineWidth = 2; rr(292, 44, 296, 76, 10); ctx.stroke();
+      ctx.fillStyle = '#bffcff'; ctx.font = 'bold 17px monospace'; ctx.textAlign = 'center';
+      ctx.fillText("ROY'S RADIO", 440, 152);
+      knob(356, 196, 21, t * 0.12); knob(440, 196, 24, t * 0.4 + 1); knob(524, 196, 21, t * 0.1 + 2);
+
+      // EQ-block columns below the radio: segmented squares, cyan-blue
+      // (left) to green (right), dark-grey unlit segments, reflection,
+      // and a thin glowing sine line underneath. Calm digital stepping:
+      // targets refresh every 8 frames, heights smoothed then quantized
+      // to whole segments, so it steps instead of flickering.
+      let hasSignal = false;
+      if (!isVisSimulated && analyser && playing) {
+        analyser.getByteFrequencyData(visDataArray);
+        for (let j = 0; j < barCount; j++) { if (visDataArray.at(j) > 0) { hasSignal = true; break; } }
+      }
+      eqFrame++;
+      if (eqFrame % 8 === 0) {
+        for (let i = 0; i < barCount; i++) {
+          let v = 0.12;
+          if (playing) {
+            if (!isVisSimulated && hasSignal) {
+              const ratio = i / barCount;
+              const binIdx = Math.min(visDataArray.length - 1, Math.floor(Math.pow(ratio, 1.35) * (visDataArray.length * 0.72)));
+              v = Math.max(0.1, Math.pow((visDataArray.at(binIdx) || 0) / 255, 1.1));
+            } else {
+              const tt = t * 0.55;
+              v = Math.min(1, 0.2 + Math.abs(Math.sin(tt * 2 + i * 0.55)) * 0.55 + Math.abs(Math.sin(tt * 3.4 + i * 0.23)) * 0.38);
+            }
+          }
+          eqTargets.set([v], i);
         }
       }
+      const bw = 15, gap = 5, total = barCount * (bw + gap), sx = (640 - total) / 2;
+      const base = 312, segH = 4.2, segGap = 1.2, maxSeg = 10;
+      const eqColor = i => {
+        const f = i / (barCount - 1);
+        return 'rgb(' + Math.round(40 + f * 40) + ',' + Math.round(210 + f * 40) + ',' + Math.round(235 - f * 190) + ')';
+      };
+      for (let i = 0; i < barCount; i++) {
+        const prev = smoothHeights.at(i) || 0.18;
+        const cur = prev + ((eqTargets.at(i) || 0.12) - prev) * 0.14;
+        smoothHeights.set([cur], i);
+        const lit = Math.max(1, Math.round(cur * maxSeg));
+        for (let sg = 0; sg < maxSeg; sg++) {
+          const yy = base - (sg + 1) * (segH + segGap);
+          const on = sg < lit;
+          ctx.fillStyle = on ? eqColor(i) : 'rgba(90,110,120,0.22)';
+          ctx.shadowColor = eqColor(i); ctx.shadowBlur = on ? 6 : 0;
+          ctx.fillRect(sx + i * (bw + gap), yy, bw, segH);
+          ctx.globalAlpha = on ? 0.3 : 0.09;
+          ctx.fillRect(sx + i * (bw + gap), base + 3 + sg * (segH + segGap) * 0.55, bw, segH * 0.55);
+          ctx.globalAlpha = 1;
+        }
+        ctx.shadowBlur = 0;
+      }
+      // Thin glowing sine-wave line under the reflection.
+      ctx.strokeStyle = 'rgba(120,255,205,0.85)'; ctx.lineWidth = 1.6;
+      ctx.shadowColor = '#57f2c8'; ctx.shadowBlur = 6;
+      ctx.beginPath();
+      for (let px = 0; px <= 640; px += 4) {
+        const yy = 348 + Math.sin(px * 0.045 + t * 1.6) * 6 * Math.sin(px / 640 * Math.PI);
+        if (px === 0) ctx.moveTo(px, yy); else ctx.lineTo(px, yy);
+      }
+      ctx.stroke(); ctx.shadowBlur = 0;
+      ctx.restore();
     }
     drawSpectrum();
   }
@@ -328,8 +400,8 @@
     `;
   }
 
-  async function resetListeningStats() {
-    if (!await showConfirm('確定要清空所有累計收聽時間與電臺排行統計嗎？', { danger: true })) return;
+  function resetListeningStats() {
+    if (!confirm('確定要清空所有累計收聽時間與電臺排行統計嗎？')) return;
     listeningStats = { totalSeconds: 0, stationSeconds: {} };
     localStorage.setItem('roy_listening_stats', JSON.stringify(listeningStats));
     renderListeningStats();
