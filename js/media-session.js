@@ -1,10 +1,10 @@
 // ============================================================
 // Media Session API: lock-screen / steering-wheel / Bluetooth controls.
 // - metadata: station / ICY title / category, multi-size artwork
-// - actions: play, pause, stop, previoustrack, nexttrack,
-//   seekbackward/seekforward -> prev/next station (live radio has
-//   nothing to seek; car head units often send seek for long-press)
-// - seekto intentionally cleared so no scrubber is shown for live
+// - actions: play, pause, stop, previoustrack, nexttrack only.
+//   No seek actions: iOS lock screen prefers seek icons over
+//   prev/next track when seek handlers are registered, and live
+//   radio has nothing to seek.
 // - setPositionState: live stream (duration Infinity, guarded)
 // - playbackState synced on play/pause/stop/playing/visibility
 // Every handler is wrapped individually: iOS Safari / Android Chrome
@@ -59,9 +59,6 @@
     setMediaAction('stop', () => { if (typeof stopPlayback === 'function') stopPlayback(); });
     setMediaAction('previoustrack', () => prevStation());
     setMediaAction('nexttrack', () => nextStation());
-    setMediaAction('seekbackward', () => prevStation());
-    setMediaAction('seekforward', () => nextStation());
-    setMediaAction('seekto', null);
   }
   // Register immediately so lock-screen / steering-wheel keys are wired
   // even before the first metadata update; handlers resolve at press time.
