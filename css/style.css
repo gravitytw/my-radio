@@ -1026,3 +1026,155 @@
       }
       body .player-layout .volume-box input[type="range"] { flex: 1; width: auto; min-width: 0; }
     }
+
+    /* === 13. v6.0 手機填滿版面 + 最近播放整齊（桌面不動） ===
+       攤平 controls-row 與 sub-controls，讓每個按鈕直接進
+       player-layout 的 4 欄 x 12 列格線精確放置：
+       左欄 = 收音機 / 音量 / 快捷選台牆+播放紀錄（填滿下方空位），
+       右欄 = 其餘按鈕等高拉伸；三鍵長方形在正下方整排。
+       車用模式舊規則 specificity 較高（display:flex !important），
+       故車用選擇器一律帶 body.car-mode .player-layout 前綴覆蓋。 */
+    @media (max-width: 700px) {
+      body .player-layout,
+      body.car-mode .player-layout {
+        display: grid !important;
+        grid-template-columns: 26% 26% minmax(0, 1fr) minmax(0, 1fr);
+        grid-template-rows: repeat(12, minmax(0, 1fr));
+        gap: 7px;
+        align-items: stretch;
+        margin-bottom: 8px;
+      }
+      body .player-layout .controls-row,
+      body.car-mode .player-layout .controls-row,
+      body .player-layout .sub-controls,
+      body.car-mode .player-layout .sub-controls {
+        display: contents !important;
+      }
+      /* 左欄：收音機框架緊貼畫布 */
+      body .player-layout .visualizer-wrap,
+      body.car-mode .player-layout .visualizer-wrap {
+        grid-column: 1 / 3; grid-row: 1 / 7;
+        flex: none; width: auto; margin: 0;
+        align-self: start; height: fit-content;
+        padding: 2px !important; display: block;
+      }
+      body .player-layout #visualizerCanvas { width: 100% !important; height: auto; display: block; }
+      /* 左欄：音量條填在收音機正下方 */
+      body .player-layout .volume-box,
+      body.car-mode .player-layout .volume-box {
+        grid-column: 1 / 3; grid-row: 7 / 10;
+        width: 100%; margin: 0; box-sizing: border-box;
+        display: flex; align-items: center; gap: 6px;
+        padding: 6px 10px;
+        background: rgba(var(--border-glow-rgb), 0.07);
+        border: 1px solid rgba(var(--border-glow-rgb), 0.35);
+        border-radius: 10px;
+      }
+      body.car-mode .player-layout .volume-box .volume-icon,
+      body.car-mode .player-layout .volume-box .volume-pct { display: inline !important; }
+      body .player-layout .volume-box input[type="range"] { flex: 1; width: auto; min-width: 0; margin: 0; }
+      /* 左欄底：快捷選台牆 + 播放紀錄並排填滿 */
+      body .player-layout #toggleQuickGridBtn { grid-column: 1; grid-row: 10 / 13; }
+      body .player-layout .sub-controls > .tab-btn { grid-column: 2; grid-row: 10 / 13; }
+      /* 右欄（一般模式）：收藏/錄音、音場/音量平衡、睡眠/靜音，等高三排 */
+      body:not(.car-mode) .player-layout #favToggleBtn { grid-column: 3; grid-row: 1 / 5; }
+      body:not(.car-mode) .player-layout .sub-controls > .sub-cell:nth-child(2) { grid-column: 4; grid-row: 1 / 5; }
+      body:not(.car-mode) .player-layout .sub-controls > .sub-cell:nth-child(3) { grid-column: 3; grid-row: 5 / 9; }
+      body:not(.car-mode) .player-layout #compToggleBtn { grid-column: 4; grid-row: 5 / 9; }
+      body:not(.car-mode) .player-layout .sub-controls > .sub-cell:nth-child(5) { grid-column: 3; grid-row: 9 / 13; }
+      body:not(.car-mode) .player-layout #muteBtn { grid-column: 4; grid-row: 9 / 13; }
+      body .player-layout .sub-controls > .sub-btn,
+      body .player-layout .sub-controls > .sub-cell { min-height: 0; min-width: 0; }
+      body .player-layout .sub-controls .sub-cell {
+        display: flex; flex-direction: column; gap: 4px; height: 100%;
+      }
+      body:not(.car-mode) .player-layout .sub-controls .sub-btn {
+        width: 100%; height: 100%; min-height: 0;
+        font-size: 0.72rem; padding: 4px 2px; line-height: 1.25;
+        white-space: normal; word-break: break-word; overflow: hidden;
+        border-radius: 10px;
+      }
+      body:not(.car-mode) .player-layout .sub-controls .sub-cell .sub-btn { flex: 1; height: auto; }
+      body:not(.car-mode) .player-layout .sub-controls select {
+        width: 100%; flex: 1; min-height: 0; margin: 0;
+        font-size: 0.68rem; padding: 2px 1px; border-radius: 10px;
+      }
+      /* 車用模式：收音機占左上、音量填左下；右欄錄音/靜音、全部清單/我的最愛大按鈕 */
+      body.car-mode .player-layout .visualizer-wrap { grid-row: 1 / 9; }
+      body.car-mode .player-layout .volume-box { grid-row: 9 / 13; }
+      body.car-mode .player-layout .sub-controls > .sub-cell:nth-child(2) { grid-column: 3; grid-row: 1 / 7; }
+      body.car-mode .player-layout #muteBtn { grid-column: 4; grid-row: 1 / 7; }
+      body.car-mode .player-layout #carAllBtn { grid-column: 3; grid-row: 7 / 13; }
+      body.car-mode .player-layout #carFavBtn { grid-column: 4; grid-row: 7 / 13; }
+      body.car-mode .player-layout #recordBtn,
+      body.car-mode .player-layout #muteBtn,
+      body.car-mode .player-layout .car-filter-btn {
+        width: 100%; height: 100%; min-height: 0 !important;
+        font-size: 0.95rem; padding: 4px 2px; line-height: 1.3;
+        white-space: normal; word-break: break-word; overflow: hidden;
+        border-radius: 10px;
+      }
+      body.car-mode .player-layout #muteBtn::after { font-size: 0.9rem; }
+      /* 上一台 / 播放暫停 / 下一台：正下方整排長方形，文字完整不截斷 */
+      body .player-layout .main-controls,
+      body.car-mode .player-layout .main-controls {
+        grid-column: 1 / -1; grid-row: 13;
+        display: grid; grid-template-columns: 1fr 1.4fr 1fr; gap: 8px; width: 100%;
+      }
+      body .player-layout .main-controls .main-btn,
+      body.car-mode .player-layout .main-controls .main-btn,
+      body .player-layout .main-controls #playPauseBtn,
+      body.car-mode .player-layout .main-controls #playPauseBtn {
+        width: auto; height: 52px; min-height: 52px !important;
+        border-radius: 10px; padding: 4px 2px;
+        font-size: 0.95rem !important; line-height: 1.25;
+        white-space: nowrap; overflow: hidden;
+      }
+
+      /* 最近播放：標籤整排 + 等寬兩欄，長名稱省略號不撐破 */
+      body:not(.car-mode) .recent-strip {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px; align-items: stretch;
+      }
+      body:not(.car-mode) .recent-strip.hidden { display: none !important; }
+      body:not(.car-mode) .recent-label { grid-column: 1 / -1; }
+      body:not(.car-mode) .recent-chip {
+        width: 100%; max-width: none; min-width: 0; margin: 0;
+        padding: 11px 6px; font-size: 0.82rem; text-align: center;
+        white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+        border-radius: 10px;
+      }
+      /* 全部清單 / 我的最愛 / 預設電臺庫：等寬一排 */
+      body:not(.car-mode) .tabs {
+        display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 8px; margin-bottom: 8px;
+      }
+      body:not(.car-mode) .tabs .tab-btn {
+        width: 100%; min-width: 0; margin: 0; padding: 11px 2px;
+        font-size: 0.85rem; white-space: nowrap; overflow: hidden;
+        text-overflow: ellipsis; border-radius: 10px;
+      }
+      /* 搜尋 + 分類對齊一排 */
+      body:not(.car-mode) .filter-toolbar {
+        display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+        gap: 8px; margin-bottom: 8px;
+      }
+      body:not(.car-mode) .filter-toolbar input,
+      body:not(.car-mode) .filter-toolbar select {
+        width: 100%; min-width: 0; margin: 0; padding: 11px 8px;
+        font-size: 0.85rem; border-radius: 10px;
+      }
+      /* 快捷選台牆電台按鈕：等寬兩欄置中 */
+      body .quick-grid,
+      body.car-mode #quickStationGrid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+      }
+      body .quick-chip { text-align: center; min-width: 0; }
+    }
+    @media (max-width: 700px) {
+      body.car-mode .player-layout .sub-controls > .sub-cell:nth-child(2) #recordBtn {
+        flex: 1; height: auto;
+      }
+    }
