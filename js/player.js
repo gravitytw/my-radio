@@ -184,16 +184,49 @@
     el.addEventListener('timeupdate', () => { if (el === activeAudio) syncMediaPositionState(); });
   });
 
-  function prevStation() {
-    if (!stations.length) return;
-    const from = currentStationIndex < 0 ? 0 : currentStationIndex;
-    startStream((from - 1 + stations.length) % stations.length);
+  // v6.8: prev/next cycle infinitely (wrap around) within the station
+  // list currently in effect, in its displayed (manual-drag) order:
+  // - 全部清單 / 快捷選台牆: stations matching the search/category filter
+  // - 我的最愛: favourite stations matching the search/category filter
+  // - other views (播放紀錄 / 預設電臺庫 / closed): the full station list
+  // At the first station prev goes to the last, at the last next goes to
+  // the first. Shared by the page buttons, swipe, arrow keys, car mode,
+  // and the lock-screen / Dynamic Island previoustrack/nexttrack handlers
+  // (media-session.js), so every route wraps the same way.
+  function stationNavIndices() {
+    const filterActive = currentFilter === 'all' || currentFilter === 'fav' || currentFilter === 'quick';
+    if (!filterActive) return stations.map((_, idx) => idx);
+    const indices = [];
+    stations.forEach((st, idx) => {
+      if (currentFilter === 'fav' && !favorites.includes(st.url)) return;
+      if (typeof matchesSearch === 'function' && !matchesSearch(st)) return;
+      indices.push(idx);
+    });
+    // Empty filtered list (e.g. no favourites yet): fall back to the full
+    // list so prev/next still switch stations instead of doing nothing.
+    return indices.length ? indices : stations.map((_, idx) => idx);
   }
-  function nextStation() {
+  function stepStation(delta) {
     if (!stations.length) return;
-    const from = currentStationIndex < 0 ? -1 : currentStationIndex;
-    startStream((from + 1) % stations.length);
+    const indices = stationNavIndices();
+    const pos = indices.indexOf(currentStationIndex);
+    if (pos >= 0) {
+      startStream(indices[(pos + delta + indices.length) % indices.length]);
+      return;
+    }
+    // Nothing playing yet, or the playing station is outside the current
+    // filtered list: enter the list at the nearest station in that
+    // direction, wrapping to the far end when there is none.
+    if (delta > 0) {
+      const target = indices.find(idx => idx > currentStationIndex);
+      startStream(target === undefined ? indices[0] : target);
+    } else {
+      const before = indices.filter(idx => idx < currentStationIndex);
+      startStream(before.length ? before[before.length - 1] : indices[indices.length - 1]);
+    }
   }
+  function prevStation() { stepStation(-1); }
+  function nextStation() { stepStation(1); }
   function resumePlayback() {
     if (currentStationIndex < 0) {
       if (stations.length) startStream(0);
